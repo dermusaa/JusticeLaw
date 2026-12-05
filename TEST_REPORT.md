@@ -1,21 +1,17 @@
 # Test Report
 
-## Executed and passed
-- Backend `vitest`: 23/23 (run without a database; services mocked where noted).
-  - API basics: health, security headers, JSON 404, CORS rejects foreign origin.
-  - Contact: valid store, field validation errors, honeypot dropped, script tags accepted as plain text.
-  - Authorization: anonymous 401; client/lawyer 403 on admin; admin 200; foreign case 404; clients cannot write case updates; case access matrix (owner / assigned lawyer / admin / others).
-  - CSRF/Origin: missing or wrong CSRF token 403, valid token 200, cross-site Origin 403.
-  - Auth: login cookie is HttpOnly + SameSite=Lax and response has no password hash; registration rejects weak passwords and ignores a supplied role; login rate limit returns 429.
-- Frontend `vite build` succeeds.
-- `npm audit`: 0 vulnerabilities in backend at last check; frontend 0 after upgrades (re-run, results change).
-- Real Argon2id hashing confirmed working.
-- Bug found by tests and fixed: honeypot submissions were rejected by the schema instead of silently dropped.
+## Environment limits (important)
+The build sandbox had **no package registry access**: `npm install`, Vite, the real `react-router-dom`, Prisma and the backend dependencies were unavailable. Verification therefore used:
+- **esbuild** (preinstalled) via `tools/verify/build.mjs` instead of Vite, with React 19 (the project declares React 18).
+- A **small stand-in router** (`tools/verify/router-shim.jsx`) instead of `react-router-dom` v6, with hash URLs. Behaviour differences from the real router are possible.
+- Chromium via Playwright.
+So `npm run build` (Vite) has **not** been executed, and the real router has not been exercised.
 
-## NOT executed (be aware)
-- Prisma validate/generate/migrate (engine download blocked): **the schema and every DB query are untested against a real database.** Expect possible first-run fixes.
-- Seeds, `create-admin`, Docker build/Compose, health checks.
-- Real-session flows (register -> verify -> login -> reset) end to end.
-- Browser rendering, responsive layouts, accessibility, Lighthouse, GSAP/Lenis behavior, console errors.
-- SQL injection / XSS regression against a live stack (Prisma parameterizes queries; React escapes output, but this is untested here).
-- No frontend unit tests exist yet.
+## Executed and passed
+`node tools/verify/e2e.mjs <url>`: **31/31 checks passed**: home content, all 18 public routes, deep link + refresh, custom 404, 6 practice links, 3 Read Case buttons, form validation (5 errors, bad email, honeypot, loading, success, storage), route guards for all roles, wrong-password rejection, password toggle, consultation visible to admin, case add/validate/search/edit/filter/delete, persistence across reload, audit log, settings editing the homepage, client data scoping, document type validation, messaging, logout, lawyer status update and calendar, mobile menu and sidebar, **no horizontal overflow at 375/390/768/1024/1440/1920 on 8 routes**, no uncaught JS errors.
+- The same build served under `/JusticeLaw/` loaded `/`, a deep case-study link and `/admin` with no 4xx responses.
+- Screenshots of all required screens: `screenshots/`.
+- Console: 0 application errors. Google Fonts requests fail in the sandbox (blocked network), so screenshots use fallback fonts (Georgia / system sans), not Playfair Display / Inter.
+
+## Not executed
+Vite production build, `npm install`, backend tests, database, Docker, Lighthouse, screen-reader/keyboard audit, real iOS/Android devices, cross-browser (only Chromium). Visual comparison was done by eye against the reference; images are illustrations, not photography, so those areas differ most from the reference.

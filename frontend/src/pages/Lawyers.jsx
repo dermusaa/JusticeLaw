@@ -1,26 +1,42 @@
-import { Link } from "react-router-dom";
-import PageHeader from "../components/PageHeader.jsx";
-import useFetch from "../hooks/useFetch.js";
-import { api } from "../services/api.js";
+import { Link, useParams } from "react-router-dom";
+import Icon from "../components/Icons.jsx";
+import { Portrait } from "../components/Art.jsx";
+import { SectionHead } from "../components/Layout.jsx";
+import { useStore } from "../data/store.jsx";
+import NotFound from "./NotFound.jsx";
 
-export default function Lawyers() {
-  const { data, error, loading } = useFetch(api.lawyers);
+export function LawyerGrid() {
+  const { data } = useStore();
   return (
-    <>
-      <PageHeader title="Our Lawyers" lead="Experienced advocates across every practice area." />
-      <section className="section"><div className="container">
-        {loading && <p className="muted">Loading...</p>}
-        {error && <p className="notice notice--error">Could not load lawyers. Is the API running?</p>}
-        {data?.length === 0 && <p className="muted">No lawyer profiles yet. Run <code>npm run seed:demo</code> in the backend to add demo profiles.</p>}
-        <div className="services-grid">
-          {data?.map((l) => (
-            <Link key={l.slug} to={`/lawyers/${l.slug}`} className="card service-card">
-              <h3>{l.user.firstName} {l.user.lastName}</h3><p className="eyebrow">{l.title}</p>
-              <p>{l.practiceAreas.map((a) => a.name).join(" · ")}</p>
-            </Link>
-          ))}
-        </div>
-      </div></section>
-    </>
+    <div className="grid-3">
+      {data.lawyers.map((l) => (
+        <article key={l.id} className="card lawyer">
+          <Link to={`/lawyers/${l.id}`} className="portrait" aria-label={`${l.name} profile`}><Portrait variant={l.portrait || "a"} label={`Illustrated portrait placeholder of ${l.name}`} /></Link>
+          <h3><Link to={`/lawyers/${l.id}`}>{l.name}</Link></h3>
+          <p className="role">{l.role}</p><p className="spec">{l.spec}</p>
+          <div className="social"><a href="https://www.linkedin.com/" aria-label={`${l.name} on LinkedIn (demo link)`} rel="noreferrer noopener"><Icon name="linkedin" size={17} /></a><a href={`mailto:${l.email}`} aria-label={`Email ${l.name}`}><Icon name="mail" size={17} /></a></div>
+        </article>
+      ))}
+    </div>
+  );
+}
+export default function Lawyers() {
+  return <section className="section page"><div className="container"><SectionHead title="Our Lawyers" sub="Meet our team of experienced legal professionals" /><LawyerGrid /><p className="muted tiny center">All lawyer identities and portraits are fictional demonstration content.</p></div></section>;
+}
+export function LawyerProfile() {
+  const { id } = useParams();
+  const l = useStore().data.lawyers.find((x) => x.id === id);
+  if (!l) return <NotFound />;
+  return (
+    <section className="section page"><div className="container profile">
+      <div className="card lawyer solo"><div className="portrait"><Portrait variant={l.portrait || "a"} label={`Illustrated portrait placeholder of ${l.name}`} /></div></div>
+      <div>
+        <Link to="/lawyers" className="back">← All lawyers</Link>
+        <h1 className="h1">{l.name}</h1><p className="role">{l.role} · {l.spec}</p>
+        <p className="lead">{l.bio}</p>
+        <ul className="contact-list"><li><Icon name="clock" size={16} />{l.years} years of experience (fictional)</li><li><Icon name="mail" size={16} /><a href={`mailto:${l.email}`}>{l.email}</a></li><li><Icon name="phone" size={16} />{l.phone}</li></ul>
+        <Link to="/book" className="btn btn-gold">Book a Consultation</Link>
+      </div>
+    </div></section>
   );
 }

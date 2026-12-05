@@ -1,21 +1,15 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, HashRouter } from "react-router-dom";
+import { HashRouter } from "react-router-dom";
 import App from "./App.jsx";
-import { AuthProvider } from "./context/AuthContext.jsx";
+import { StoreProvider } from "./data/store.jsx";
+import { AuthProvider } from "./data/auth.jsx";
 import "./styles/tokens.css";
-import "./styles/global.css";
-import "./styles/home.css";
-import "./styles/pages.css";
-import "./styles/responsive.css"; // keep last so breakpoints win
+import "./styles/site.css";
 
-// GitHub Pages cannot rewrite deep links to index.html, so the static demo uses #/ URLs.
-const Router = import.meta.env.VITE_STATIC_DEMO === "1" ? HashRouter : BrowserRouter;
-
+// HashRouter keeps direct links and page refresh working on GitHub Pages (no server rewrites needed).
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>
-    <Router>
-      <AuthProvider><App /></AuthProvider>
-    </Router>
+    <HashRouter><StoreProvider><AuthProvider><App /></AuthProvider></StoreProvider></HashRouter>
   </React.StrictMode>
 );

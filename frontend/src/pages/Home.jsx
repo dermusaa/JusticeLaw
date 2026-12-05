@@ -1,58 +1,37 @@
 import { Link } from "react-router-dom";
-import useFetch from "../hooks/useFetch.js";
-import { api } from "../services/api.js";
-import Hero from "../components/Hero.jsx";
-import ServiceCard from "../components/ServiceCard.jsx";
-import useGsapContext from "../hooks/useGsapContext.js";
-import { revealOnScroll, staggerCards } from "../animations/gsapAnimations.js";
-import { practiceAreaLinks, trustItems, processSteps } from "../utils/content.js";
+import Icon from "../components/Icons.jsx";
+import { HeroArt } from "../components/Art.jsx";
+import { useSettings } from "../data/store.jsx";
+import { PracticeGrid } from "./PracticeAreas.jsx";
+import { LawyerGrid } from "./Lawyers.jsx";
+import { CaseGrid } from "./CaseStudies.jsx";
+import BookSection from "./Book.jsx";
+import { SectionHead } from "../components/Layout.jsx";
+
+export const stats = [["10+", "Years of Experience"], ["500+", "Cases Won"], ["98%", "Client Satisfaction"], ["24/7", "Legal Support"]];
 
 export default function Home() {
-  const testimonials = useFetch(api.testimonials);
-  const articles = useFetch(api.articles);
-  const ref = useGsapContext((root) => {
-    revealOnScroll(root);
-    staggerCards(root.querySelector(".services-grid"));
-    staggerCards(root.querySelector(".trust-grid"), "[data-card]");
-  });
+  const s = useSettings();
+  const [l1 = "", l2 = "", l3 = ""] = s.heroTitle.split("|");
+  const [w1, ...w2] = l2.split(" ");
   return (
-    <div ref={ref}>
-      <Hero />
-      <section className="section">
-        <div className="container trust-grid">
-          {trustItems.map(({ icon: Icon, title, text }) => (
-            <div className="trust" key={title} data-card><Icon size={30} strokeWidth={1.4} /><h4>{title}</h4><p>{text}</p></div>
-          ))}
+    <>
+      <section className="hero">
+        <div className="hero-art"><HeroArt /></div>
+        <div className="container hero-inner">
+          <div className="hero-copy">
+            <h1><span>{l1}</span><span className="g"><em>{w1}</em> {w2.join(" ")}</span><span className="gold">{l3}</span></h1>
+            <p>{s.heroText}</p>
+            <div className="hero-btns"><Link to="/book" className="btn btn-gold">Get Consultation <Icon name="arrow" size={16} /></Link><Link to="/practice-areas" className="btn btn-outline">Our Services</Link></div>
+            <dl className="stats">{stats.map(([n, l]) => <div key={l}><dt>{n}</dt><dd>{l}</dd></div>)}</dl>
+            <p className="tiny muted">Statistics are fictional demonstration content.</p>
+          </div>
         </div>
       </section>
-      <section className="section section--navy" id="practice">
-        <div className="container">
-          <h2 data-reveal>Our Practice Areas</h2>
-          <div className="services-grid">{practiceAreaLinks.map((a) => <ServiceCard key={a.slug} area={a} />)}</div>
-        </div>
-      </section>
-      <section className="section">
-        <div className="container">
-          <h2 data-reveal>Our Legal Process</h2>
-          <ol className="process">
-            {processSteps.map(([t, d], i) => (
-              <li key={t} data-reveal><span>{String(i + 1).padStart(2, "0")}</span><h4>{t}</h4><p>{d}</p></li>
-            ))}
-          </ol>
-        </div>
-      </section>
-      {testimonials.data?.length > 0 && <section className="section section--navy"><div className="container">
-        <h2 data-reveal>Client Testimonials</h2>
-        <div className="services-grid">{testimonials.data.slice(0, 3).map((t) => (
-          <figure className="card" key={t.id} data-reveal><blockquote className="quote">&ldquo;{t.quote}&rdquo;</blockquote>
-            <figcaption className="muted">{t.authorName}{t.authorRole ? `, ${t.authorRole}` : ""}</figcaption></figure>))}</div></div></section>}
-      {articles.data?.length > 0 && <section className="section"><div className="container">
-        <h2 data-reveal>Latest Articles</h2>
-        <div className="services-grid">{articles.data.slice(0, 3).map((a) => (
-          <Link key={a.id} to={`/blog/${a.slug}`} className="card service-card" data-reveal><p className="eyebrow">{a.category}</p><h3>{a.title}</h3><p>{a.excerpt}</p></Link>))}</div></div></section>}
-      <section className="section cta"><div className="container"><h2 data-reveal>Ready to talk?</h2>
-        <p className="lead" style={{ margin: "0 auto 1.5rem" }}>Book a confidential consultation with our team.</p>
-        <Link to="/book" className="btn btn--gold">Book Consultation</Link></div></section>
-    </div>
+      <section className="section"><div className="container"><SectionHead title="Our Practice Areas" sub="Comprehensive legal services to meet your needs" /><PracticeGrid /></div></section>
+      <section className="section alt"><div className="container"><SectionHead title="Our Lawyers" sub="Meet our team of experienced legal professionals" /><LawyerGrid /></div></section>
+      <section className="section"><div className="container"><SectionHead title="Case Studies" sub="A selection of our successful cases" /><CaseGrid /></div></section>
+      <section className="section alt flush"><BookSection /></section>
+    </>
   );
 }

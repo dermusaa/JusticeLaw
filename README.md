@@ -1,58 +1,41 @@
-# JusticeLaw (Phases 1-2 in progress)
+# JusticeLaw
 
-Premium black-and-gold legal services platform. Portfolio project with synthetic data only.
+A premium dark-and-gold law-firm website, built as a **portfolio demonstration**. Every person, case, statistic and testimonial is fictional.
 
-## Status
-See **PROGRESS.md** (done / not done / next steps) and **TEST_REPORT.md** (what was really tested).
+| Part | State |
+|---|---|
+| `frontend/` React + Vite site, **demo mode** (GitHub Pages ready) | Built and browser-tested with a substitute bundler (see TEST_REPORT.md) |
+| `backend/` Express + Prisma + PostgreSQL API | Carried over unchanged from your ZIP; **not run or tested here** |
+| `docs/legacy-frontend-fullstack/` | Your previous frontend, wired to the API; kept as the starting point for full-stack wiring |
 
-## Run in VS Code
-Open the `JusticeLaw` folder, then use two terminals.
+## Run the demo locally (Windows)
+Double-click `START-PREVIEW.bat` (needs Node.js 18+ and internet for the first `npm install`). Open http://localhost:5173/.
 
-**Database** (needs Docker): `docker compose up -d db` (copy `.env.example` to `.env` first and set passwords).
+Manual: `cd frontend && npm install && npm run dev`.
 
-**Backend**
+## Demo accounts (not real security)
+Password `demo1234`, or use the one-click buttons on the Client Portal login:
+`client@demo.justicelaw.test`, `lawyer@demo.justicelaw.test`, `admin@demo.justicelaw.test`.
+Accounts, the password and all data live in the browser bundle and localStorage. Anything you add stays in your browser only. Use **Settings > Reset demo data** to restore the seed.
+
+## What works in the demo
+- Public pages, practice area / lawyer / case study / article detail pages, 404.
+- Consultation form: validation, honeypot, throttle, loading and success states; requests appear in Admin > Consultations.
+- Admin: stats, cases chart, CRUD with search, filter, pagination and confirm dialogs for cases, consultations, clients, lawyers, blog, pages, practice areas, case studies, users; site and homepage settings; audit log.
+- Client portal: own cases, documents (name only, nothing uploaded), consultations, messages, notifications, profile. Lawyer dashboard: assigned cases with status updates, clients, appointments, calendar, messages.
+
+## Images
+No photographs were available, so images are original SVG illustrations (`frontend/src/components/Art.jsx`). Swap in licensed photos by replacing those components with `<img>` tags (put files in `frontend/public/images/`, WebP recommended). Fonts load from Google Fonts with Georgia / system fallbacks.
+
+## Deploy
+See `DEPLOYMENT_GUIDE.md` (GitHub Pages demo and the full-stack plan), `SECURITY_REPORT.md`, `TEST_REPORT.md`.
+
+## Project layout
 ```
-cd backend
-cp ../.env.example .env      # edit DATABASE_URL to match your database
-npm install
-npx prisma generate
-npx prisma migrate dev --name init
-npm run seed
-DEMO_PASSWORD='choose-a-long-password' npm run seed:demo   # fictional users + cases (optional)
-npm run create-admin         # creates the administrator (asks for password)
-npm run dev                  # http://localhost:4000/api/health
-npm test
+frontend/            demo-mode React app
+backend/             API, Prisma schema, tests (unchanged)
+docs/legacy-frontend-fullstack/   previous API-wired frontend
+tools/verify/        build, screenshot and e2e scripts used for verification
+.github/workflows/   GitHub Pages deployment
+screenshots/         verification screenshots
 ```
-
-**Frontend**
-```
-cd frontend
-npm install
-npm run dev                  # http://localhost:5173
-```
-
-## Demo accounts and email
-After `seed:demo`: client1@example.com, client2@example.com, lawyer1@example.com, lawyer2@example.com, all with your DEMO_PASSWORD. Demo accounts are verified. Emails (verify/reset links) are **printed in the backend console**, not sent. There is no hardcoded admin; use `npm run create-admin`.
-
-## React Bits
-React Bits is copied into your project, not installed from npm. From `frontend/`:
-`npx jsrepo add https://reactbits.dev/default/TextAnimations/SplitText` (and BlurText, SpotlightCard, ShinyText), then place them in `src/components/effects/`. Check reactbits.dev for current instructions.
-
-## Where to edit
-- Colors/fonts/spacing: `frontend/src/styles/tokens.css`
-- Page layout: `frontend/src/pages/*.jsx`; shared UI: `frontend/src/components/`
-- Animations: `frontend/src/animations/gsapAnimations.js`; smooth scroll: `LenisProvider.jsx`
-- API calls: `frontend/src/services/api.js`
-- Backend routes -> controllers -> services: `backend/src/`
-- Database: `backend/prisma/schema.prisma`
-
-## تشغيل المشروع (بالأردني)
-1. نزّل Node.js (نسخة 20) و Docker Desktop.
-2. افتح مجلد المشروع بـ VS Code.
-3. انسخ `.env.example` إلى `.env` وغيّر كلمات السر.
-4. شغّل قاعدة البيانات: `docker compose up -d db`
-5. في terminal للـ backend: `npm install` ثم `npx prisma generate` ثم `npx prisma migrate dev --name init` ثم `npm run seed` ثم `npm run create-admin` (بيسألك عن إيميل وكلمة سر للأدمن) ثم `npm run dev`
-6. في terminal ثاني للـ frontend: `npm install` ثم `npm run dev`
-7. افتح المتصفح على `http://localhost:5173`
-
-لو طلعلك خطأ، انسخ الرسالة وابعتها لي وبنصلحها.

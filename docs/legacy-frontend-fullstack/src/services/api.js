@@ -1,17 +1,8 @@
 // All HTTP calls live here so UI components never use fetch directly.
-import { demoResponse } from "./demoData.js";
-
-// Static builds (GitHub Pages) have no backend: answer from fictional demo data instead.
-const STATIC_DEMO = import.meta.env.VITE_STATIC_DEMO === "1";
 let csrfToken = null;
 export const setCsrfToken = (t) => { csrfToken = t; };
 
 async function request(path, { method = "GET", body } = {}) {
-  if (STATIC_DEMO) {
-    const { status, body: data } = demoResponse(method, path.split("?")[0]);
-    if (status >= 400) { const e = new Error(data.error); e.status = status; throw e; }
-    return structuredClone(data);
-  }
   const headers = { "Content-Type": "application/json" };
   if (csrfToken && method !== "GET") headers["X-CSRF-Token"] = csrfToken;
   const res = await fetch(`/api${path}`, { method, credentials: "include", headers, body: body ? JSON.stringify(body) : undefined });

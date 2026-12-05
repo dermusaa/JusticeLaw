@@ -1,17 +1,21 @@
-/* Design tokens. Edit colors, fonts and spacing here. Tune to the reference image. */
+/* Design tokens, tuned to the reference image. */
 :root {
-  --obsidian: #080b10;
-  --navy: #101722;
-  --navy-2: #172131;
-  --gold: #d6a544;
-  --gold-light: #e8c77b;
-  --white: #ffffff;
-  --gray: #a9b0bc;
-  --line: rgba(214, 165, 68, 0.25);
-  --font-serif: "Cormorant Garamond", Georgia, serif;
-  --font-sans: "Inter", system-ui, sans-serif;
-  --space-1: 0.5rem; --space-2: 1rem; --space-3: 1.5rem; --space-4: 2.5rem; --space-5: 5rem;
-  --radius: 6px;
-  --shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
-  --nav-h: 76px;
+  --bg: #080f16;
+  --bg-2: #101820;
+  --card: #141d26;
+  --card-2: #18232e;
+  --gold: #d4ad65;
+  --gold-light: #f1cb80;
+  --text: #f5f3ef;
+  --muted: #a9adb4;
+  --line: rgba(255, 255, 255, 0.07);
+  --line-gold: rgba(212, 173, 101, 0.35);
+  --blue: #2f6fd6;
+  --green: #2f9e63;
+  --red: #e0524a;
+  --serif: "Playfair Display", "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --radius: 8px;
+  --nav-h: 64px;
+  --shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
 }

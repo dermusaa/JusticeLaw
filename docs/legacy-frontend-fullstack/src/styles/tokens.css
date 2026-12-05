@@ -1,0 +1,17 @@
+/* Design tokens. Edit colors, fonts and spacing here. Tune to the reference image. */
+:root {
+  --obsidian: #080b10;
+  --navy: #101722;
+  --navy-2: #172131;
+  --gold: #d6a544;
+  --gold-light: #e8c77b;
+  --white: #ffffff;
+  --gray: #a9b0bc;
+  --line: rgba(214, 165, 68, 0.25);
+  --font-serif: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --space-1: 0.5rem; --space-2: 1rem; --space-3: 1.5rem; --space-4: 2.5rem; --space-5: 5rem;
+  --radius: 6px;
+  --shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  --nav-h: 76px;
+}
