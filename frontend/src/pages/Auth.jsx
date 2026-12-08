@@ -4,6 +4,10 @@ import Icon, { Logo } from "../components/Icons.jsx";
 import { ColumnsArt } from "../components/Art.jsx";
 import { useAuth, homeFor } from "../data/auth.jsx";
 import { DEMO_PASSWORD } from "../data/seed.js";
+import { apiEnabled } from "../api/client.js";
+
+// Demo build (GitHub Pages) shows one-click demo access. Set VITE_DEMO=false for a non-demo build.
+const DEMO = import.meta.env.VITE_DEMO !== "false" && !apiEnabled;
 
 function Shell({ children, sub = "Client Portal", text = "Secure access to your cases, documents, and updates." }) {
   return (
@@ -17,21 +21,21 @@ function Shell({ children, sub = "Client Portal", text = "Secure access to your 
 export function Login() {
   const { login } = useAuth(); const nav = useNavigate();
   const [v, setV] = useState({ email: "", password: "" }); const [show, setShow] = useState(false); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false); const [remember, setRemember] = useState(true);
-  const go = (email, password) => { setBusy(true); setErr(""); setTimeout(() => { const r = login(email, password); setBusy(false); r.ok ? nav(homeFor(r.user.role)) : setErr(r.error); }, 400); };
+  const go = (email, password) => { setBusy(true); setErr(""); setTimeout(async () => { const r = await login(email, password); setBusy(false); r.ok ? nav(homeFor(r.user.role)) : setErr(r.error); }, apiEnabled ? 0 : 400); };
   const submit = (e) => { e.preventDefault(); if (!v.email.trim() || !v.password) return setErr("Please enter your email and password."); go(v.email, v.password); };
   return (
     <Shell>
-      <form className="auth-card" onSubmit={submit} noValidate>
+      <div className="auth-stack"><form className="auth-card" onSubmit={submit} noValidate>
         <h1>Client Portal</h1>
         <div className="field"><label className="sr" htmlFor="l-email">Email Address</label><input id="l-email" type="email" placeholder="Email Address" autoComplete="username" value={v.email} onChange={(e) => setV({ ...v, email: e.target.value })} /></div>
         <div className="field pw"><label className="sr" htmlFor="l-pw">Password</label><input id="l-pw" type={show ? "text" : "password"} placeholder="Password" autoComplete="current-password" value={v.password} onChange={(e) => setV({ ...v, password: e.target.value })} /><button type="button" className="eye" aria-label={show ? "Hide password" : "Show password"} aria-pressed={show} onClick={() => setShow(!show)}><Icon name={show ? "eyeoff" : "eye"} size={17} /></button></div>
         <div className="row-between"><label className="check"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />Remember me</label><Link to="/forgot-password" className="gold-link">Forgot password?</Link></div>
         {err && <p className="err" role="alert">{err}</p>}
         <button className="btn btn-gold btn-block" disabled={busy}>{busy ? "Signing in…" : "Login"}</button>
-        <p className="muted small center">Don't have an account? <Link to="/register" className="gold-link">Register</Link> or <Link to="/contact" className="gold-link">Contact us</Link></p>
-        <div className="demo-box"><strong>Demo access</strong> (not real security). Password: <code>{DEMO_PASSWORD}</code>
-          <div className="demo-btns">{[["Client", "client@demo.justicelaw.test"], ["Lawyer", "lawyer@demo.justicelaw.test"], ["Admin", "admin@demo.justicelaw.test"]].map(([l, e]) => <button type="button" key={l} className="btn btn-outline btn-sm" onClick={() => go(e, DEMO_PASSWORD)}>{l}</button>)}</div></div>
+        <p className="muted small center">Don&apos;t have an account? <Link to="/contact" className="gold-link">Contact us</Link></p>
       </form>
+      {DEMO && <details className="demo-box"><summary>Demo access</summary><p>Not real security. Password: <code>{DEMO_PASSWORD}</code>. <Link to="/register" className="gold-link">Create a demo account</Link></p>
+        <div className="demo-btns">{[["Client", "client@demo.justicelaw.test"], ["Lawyer", "lawyer@demo.justicelaw.test"], ["Admin", "admin@demo.justicelaw.test"]].map(([l, e]) => <button type="button" key={l} className="btn btn-outline btn-sm" onClick={() => go(e, DEMO_PASSWORD)}>{l}</button>)}</div></details>}</div>
     </Shell>
   );
 }

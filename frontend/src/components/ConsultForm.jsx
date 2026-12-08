@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import Icon from "./Icons.jsx";
 import { useStore } from "../data/store.jsx";
+import { api, apiEnabled } from "../api/client.js";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export function validate(v) {
@@ -30,6 +31,11 @@ export default function ConsultForm({ title }) {
     if (Date.now() - last.current < 10000) { setState("error"); return; } // demo throttle
     last.current = Date.now();
     setState("loading");
+    if (apiEnabled) { // full-stack mode: stored in PostgreSQL by the backend
+      api.consultation(v).then(() => { setState("success"); setV({ name: "", email: "", phone: "", area: "", message: "", website: "" }); })
+        .catch((err) => { if (err.fields && Object.keys(err.fields).length) setErrors(err.fields); setState("error"); });
+      return;
+    }
     setTimeout(() => {
       try { add("consultations", { name: v.name.trim(), email: v.email.trim(), phone: v.phone.trim(), area: v.area, message: v.message.trim(), status: "New", createdAt: Date.now() }); setState("success"); setV({ name: "", email: "", phone: "", area: "", message: "", website: "" }); }
       catch { setState("error"); }
@@ -42,7 +48,7 @@ export default function ConsultForm({ title }) {
   const a11y = (id) => ({ id: `cf-${id}`, "aria-invalid": !!errors[id], "aria-describedby": errors[id] ? `cf-${id}-e` : undefined });
 
   if (state === "success") return (
-    <div className="form-card success" role="status"><Icon name="check" size={36} /><h3>Request received</h3><p className="muted">Demo mode: your request was saved in this browser only and appears in the admin dashboard. Nothing was sent.</p><button className="btn btn-outline" onClick={() => setState("idle")}>Send another</button></div>
+    <div className="form-card success" role="status"><Icon name="check" size={36} /><h3>Request received</h3><p className="muted">{apiEnabled ? "Thank you. Our team will contact you shortly." : "Demo mode: your request was saved in this browser only and appears in the admin dashboard. Nothing was sent."}</p><button className="btn btn-outline" onClick={() => setState("idle")}>Send another</button></div>
   );
   return (
     <form className="form-card" onSubmit={submit} noValidate aria-label={title || "Consultation request"}>
@@ -54,9 +60,9 @@ export default function ConsultForm({ title }) {
       </F>
       <F id="message" label="Your Message"><textarea {...a11y("message")} rows="3" value={v.message} onChange={set("message")} /></F>
       <div className="hp" aria-hidden="true"><label>Website<input tabIndex="-1" autoComplete="off" value={v.website} onChange={set("website")} /></label></div>
-      {state === "error" && <p className="err" role="alert">Please wait a few seconds before sending another request.</p>}
+      {state === "error" && <p className="err" role="alert">{apiEnabled ? "We could not send your request. Please check the form and try again." : "Please wait a few seconds before sending another request."}</p>}
       <button className="btn btn-gold btn-block" disabled={state === "loading"}><Icon name="calendar" size={16} />{state === "loading" ? "Sending…" : "Book Consultation"}</button>
-      <p className="muted tiny">Demo only. Do not enter real or confidential information.</p>
+      <p className="muted tiny">{apiEnabled ? "Please do not include confidential details in this first message." : "Demo only. Do not enter real or confidential information."}</p>
     </form>
   );
 }

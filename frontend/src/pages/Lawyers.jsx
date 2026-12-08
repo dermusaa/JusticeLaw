@@ -11,7 +11,7 @@ export function LawyerGrid() {
     <div className="grid-3">
       {data.lawyers.map((l) => (
         <article key={l.id} className="card lawyer">
-          <Link to={`/lawyers/${l.id}`} className="portrait" aria-label={`${l.name} profile`}><Portrait variant={l.portrait || "a"} label={`Illustrated portrait placeholder of ${l.name}`} /></Link>
+          <Link to={`/lawyers/${l.id}`} className="portrait" aria-label={`${l.name} profile`}><Portrait variant={l.portrait || "a"} label={`Portrait of ${l.name} (fictional demo lawyer)`} /></Link>
           <h3><Link to={`/lawyers/${l.id}`}>{l.name}</Link></h3>
           <p className="role">{l.role}</p><p className="spec">{l.spec}</p>
           <div className="social"><a href="https://www.linkedin.com/" aria-label={`${l.name} on LinkedIn (demo link)`} rel="noreferrer noopener"><Icon name="linkedin" size={17} /></a><a href={`mailto:${l.email}`} aria-label={`Email ${l.name}`}><Icon name="mail" size={17} /></a></div>
@@ -29,7 +29,7 @@ export function LawyerProfile() {
   if (!l) return <NotFound />;
   return (
     <section className="section page"><div className="container profile">
-      <div className="card lawyer solo"><div className="portrait"><Portrait variant={l.portrait || "a"} label={`Illustrated portrait placeholder of ${l.name}`} /></div></div>
+      <div className="card lawyer solo"><div className="portrait"><Portrait variant={l.portrait || "a"} label={`Portrait of ${l.name} (fictional demo lawyer)`} /></div></div>
       <div>
         <Link to="/lawyers" className="back">← All lawyers</Link>
         <h1 className="h1">{l.name}</h1><p className="role">{l.role} · {l.spec}</p>

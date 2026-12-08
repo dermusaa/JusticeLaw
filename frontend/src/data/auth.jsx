@@ -3,6 +3,7 @@
 import { createContext, useContext, useState } from "react";
 import { useStore } from "./store.jsx";
 import { DEMO_PASSWORD } from "./seed.js";
+import { api, apiEnabled } from "../api/client.js";
 
 const Ctx = createContext(null);
 const KEY = "jl-demo-session";
@@ -14,7 +15,8 @@ export function AuthProvider({ children }) {
   const store = useStore();
   const [user, setUser] = useState(read);
   const set = (u) => { setUser(u); try { u ? sessionStorage.setItem(KEY, JSON.stringify(u)) : sessionStorage.removeItem(KEY); } catch { /* ignore */ } };
-  const login = (email, password) => {
+  const login = async (email, password) => {
+    if (apiEnabled) { try { const u = await api.login(email, password); set(u); return { ok: true, user: u }; } catch (e) { return { ok: false, error: e.status === 0 ? e.message : "Invalid email or password." }; } }
     const u = store.data.users.find((x) => x.email.toLowerCase() === email.trim().toLowerCase());
     if (!u || password !== DEMO_PASSWORD) return { ok: false, error: "Invalid email or password." };
     set(u); return { ok: true, user: u };
@@ -25,6 +27,6 @@ export function AuthProvider({ children }) {
     const u = store.add("users", { email: email.trim(), name, role: "CLIENT", clientId: client.id });
     set(u); return { ok: true, user: u };
   };
-  return <Ctx.Provider value={{ user, login, register, logout: () => set(null) }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ user, login, register, logout: () => { if (apiEnabled) api.logout().catch(() => {}); set(null); } }}>{children}</Ctx.Provider>;
 }
 export const useAuth = () => useContext(Ctx);
