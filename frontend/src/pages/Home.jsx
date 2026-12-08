@@ -1,9 +1,11 @@
 import { useRef, useLayoutEffect } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
+import { useReducedMotion } from "motion/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
+import CountUp from "../components/CountUp.jsx";
 import { HeroArt } from "../components/Art.jsx";
 import { useSettings } from "../data/store.jsx";
 import { PracticeGrid } from "./PracticeAreas.jsx";
@@ -24,9 +26,9 @@ export const stats = [
 export default function Home() {
   const s = useSettings();
   const heroRef = useRef(null);
+  const reducedMotion = useReducedMotion();
 
   const [l1 = "", l2 = "", l3 = ""] = s.heroTitle.split("|");
-
   const [w1, ...w2] = l2.split(" ");
 
   useLayoutEffect(() => {
@@ -120,12 +122,37 @@ export default function Home() {
             </div>
 
             <dl className="stats" aria-describedby="stats-note">
-              {stats.map(([n, l]) => (
-                <div key={l}>
-                  <dt>{n}</dt>
-                  <dd>{l}</dd>
-                </div>
-              ))}
+              {stats.map(([n, l]) => {
+                const match = n.match(/^(\d+)([+%])$/);
+
+                return (
+                  <div key={l}>
+                    <dt>
+                      {match && !reducedMotion ? (
+                        <>
+                          <span className="sr">{n}</span>
+
+                          <span aria-hidden="true">
+                            <CountUp
+                              from={0}
+                              to={Number(match[1])}
+                              direction="up"
+                              duration={1.8}
+                              delay={1.35}
+                              startWhen={true}
+                            />
+                            {match[2]}
+                          </span>
+                        </>
+                      ) : (
+                        n
+                      )}
+                    </dt>
+
+                    <dd>{l}</dd>
+                  </div>
+                );
+              })}
             </dl>
 
             <p id="stats-note" className="sr">
