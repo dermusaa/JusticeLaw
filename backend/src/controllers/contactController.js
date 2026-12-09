@@ -1,5 +1,6 @@
 import { contactSchema, consultationSchema } from "../validators/contactValidator.js";
 import { createContactRequest, createConsultationRequest } from "../services/contactService.js";
+import { notifyIntake } from "../services/mailService.js";
 
 export async function submitContact(req, res, next) {
   try {
@@ -14,6 +15,7 @@ export async function submitContact(req, res, next) {
     if (parsed.data.website) return res.status(201).json({ ok: true });
     await createContactRequest(parsed.data);
     res.status(201).json({ ok: true });
+    void notifyIntake();
   } catch (err) {
     next(err);
   }
@@ -29,6 +31,7 @@ export async function submitConsultation(req, res, next) {
     const saved = await createConsultationRequest(parsed.data);
     if (!saved) return res.status(400).json({ error: "Please check the form fields.", fields: { practiceArea: "Select an active practice area." } });
     res.status(201).json({ ok: true });
+    void notifyIntake();
   } catch (err) {
     next(err);
   }

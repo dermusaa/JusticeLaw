@@ -28,11 +28,24 @@ async function issueToken(model, userId, ttlMs) {
 
 export async function register({ email, password, firstName, lastName }) {
   const existing = await prisma.user.findUnique({ where: { email } });
-  // Same response and similar timing either way to avoid account enumeration.
-  if (existing) { await hashPassword(password); return; }
+  // Retry verification only when the caller proves they know the pending account's password.
+  if (existing) {
+    if (existing.isActive && existing.role === "CLIENT" && !existing.emailVerifiedAt) {
+      if (!(await verifyPassword(existing.passwordHash, password))) return;
+      await requestVerification(existing);
+    } else {
+      await hashPassword(password);
+    }
+    return;
+  }
   // Role is ALWAYS client for public registration.
-  const user = await prisma.user.create({ data: { email, passwordHash: await hashPassword(password), firstName, lastName, role: "CLIENT" } });
-  await requestVerification(user);
+  const user = await prisma.user.create({
+    data: { email, passwordHash: await hashPassword(password), firstName, lastName, role: "CLIENT" },
+  }).catch((error) => {
+    if (error.code === "P2002") return null;
+    throw error;
+  });
+  if (user) await requestVerification(user);
 }
 
 export async function requestVerification(user) {
@@ -77,11 +90,11 @@ export async function resetPassword(token, newPassword) {
     prisma.passwordResetToken.update({ where: { id: rec.id, usedAt: null, expiresAt: { gte: new Date() } }, data: { usedAt: new Date() } }),
     prisma.passwordResetToken.deleteMany({ where: { userId: rec.userId, usedAt: null } }),
     prisma.user.update({ where: { id: rec.userId }, data: { passwordHash: await hashPassword(newPassword) } }),
+    prisma.session.deleteMany({ where: { userId: rec.userId } }),
   ]).catch((error) => {
     if (error.code === "P2025") throw new HttpError(400, "This link is invalid or has expired.");
     throw error;
   });
-  await destroyAllSessions(rec.userId); // force re-login everywhere
 }
 
 export async function changePassword(userId, current, next) {

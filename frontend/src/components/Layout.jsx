@@ -137,7 +137,7 @@ export function Footer() {
         </div>
 
         <div>
-          <h4>Explore</h4>
+          <h2>Explore</h2>
 
           {links.slice(1).map(([to, label]) => (
             <Link key={to} to={to}>
@@ -147,7 +147,7 @@ export function Footer() {
         </div>
 
         <div>
-          <h4>Legal</h4>
+          <h2>Legal</h2>
 
           <Link to="/privacy">Privacy Policy</Link>
           <Link to="/terms">Terms and Conditions</Link>
@@ -155,7 +155,7 @@ export function Footer() {
         </div>
 
         <div>
-          <h4>Contact</h4>
+          <h2>Contact</h2>
 
           <span className="muted small">{s.email}</span>
           <span className="muted small">{s.phone}</span>

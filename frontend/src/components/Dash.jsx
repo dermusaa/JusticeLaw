@@ -57,7 +57,7 @@ export function DashLayout({ sub, items, who }) {
         </button>
       </aside>
       {open && <div className="scrim" onClick={() => setOpen(false)} />}
-      <div className="dash-main">
+      <main className="dash-main">
         <div className="dash-bar">
           <button
             className="menu-btn"
@@ -100,7 +100,7 @@ export function DashLayout({ sub, items, who }) {
           {logoutError && <p className="err" role="alert">{logoutError}</p>}
           <Outlet />
         </div>
-      </div>
+      </main>
     </div>
   );
 }

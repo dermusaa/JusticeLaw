@@ -12,7 +12,10 @@ vi.mock("../src/config/prisma.js", () => ({ prisma: db }));
 vi.mock("../src/services/passwordService.js", () => ({
   DUMMY_HASH: "dummy", hashPassword: vi.fn(async (p) => `h:${p}`), verifyPassword: vi.fn(async (h, p) => h === `h:${p}`),
 }));
-vi.mock("../src/services/mailService.js", () => ({ sendMail: vi.fn(async () => {}) }));
+vi.mock("../src/services/mailService.js", () => ({
+  sendMail: vi.fn(async () => {}),
+  notifyIntake: vi.fn(async () => {}),
+}));
 
 const auth = await import("../src/services/authService.js");
 const throttle = await import("../src/services/loginThrottle.js");

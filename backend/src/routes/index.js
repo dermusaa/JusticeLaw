@@ -9,12 +9,21 @@ import { publicSiteContent } from "./managementRoutes.js";
 import portalRoutes from "./portalRoutes.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import { submitContact, submitConsultation } from "../controllers/contactController.js";
+import { prisma } from "../config/prisma.js";
 
 // Stricter limit for the public form to reduce spam.
 const contactLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: "draft-7", legacyHeaders: false });
 
 const router = Router();
 router.get("/health", (_req, res) => res.json({ status: "ok" }));
+router.get("/ready", async (_req, res) => {
+  try {
+    await prisma.siteContent.count();
+    res.json({ status: "ready" });
+  } catch {
+    res.status(503).json({ status: "unavailable" });
+  }
+});
 router.get("/site-content", publicSiteContent);
 router.get("/practice-areas", c.practiceAreas);
 router.get("/practice-areas/:slug", c.practiceAreaBySlug);

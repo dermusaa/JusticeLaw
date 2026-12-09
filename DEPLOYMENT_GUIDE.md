@@ -1,5 +1,9 @@
 # Deployment Guide
 
+## Same-origin Render release
+
+Use the [production runbook](docs/production-release.md) for the React and Express service, PostgreSQL adoption, email, recovery, and domain cutover. The GitHub Pages instructions below are for the browser-only demo.
+
 ## Mode A: GitHub Pages demo (ready)
 1. Copy this project's contents into your repo `dermusaa/JusticeLaw` (replace the old frontend; keep `backend/`).
 2. On a machine with internet: `cd frontend && npm install && npm run build`. Fix anything the real toolchain reports (the project was verified with a substitute bundler, see TEST_REPORT.md). Commit any lockfile changes. `.github/workflows/deploy-pages.yml` is included but inactive until you push it; it uses `npm ci` and copies `index.html` to `404.html`.

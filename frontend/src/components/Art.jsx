@@ -4,10 +4,13 @@ const src = (file) => `${import.meta.env.BASE_URL}images/${file}`;
 
 function Photo({ file, alt, w, h, className = "", eager = false }) {
   return (
-    <img
-      src={src(file)} alt={alt} width={w} height={h} className={`photo ${className}`}
-      loading={eager ? "eager" : "lazy"} decoding="async" {...(eager ? { fetchpriority: "high" } : {})}
-    />
+    <picture className="photo-source">
+      <source type="image/webp" srcSet={src(file.replace(/\.png$/, ".webp"))} />
+      <img
+        src={src(file)} alt={alt} width={w} height={h} className={`photo ${className}`}
+        loading={eager ? "eager" : "lazy"} decoding="async" {...(eager ? { fetchpriority: "high" } : {})}
+      />
+    </picture>
   );
 }
 

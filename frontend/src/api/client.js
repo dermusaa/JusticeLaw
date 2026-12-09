@@ -1,8 +1,9 @@
-// Optional full-stack mode. Active only when the build sets VITE_API_URL (e.g. https://api.example.com).
-// Without it the site runs in pure demo mode (GitHub Pages) and nothing here is called.
+// Production uses relative API requests. An explicit API URL is supported for local development.
+// The GitHub Pages build uses neither setting and stays in demo mode.
 // Contract follows backend/src: cookie session (HttpOnly), X-CSRF-Token header from /auth/me or /auth/login.
-const BASE = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
-export const apiEnabled = BASE !== "";
+const sameOrigin = import.meta.env.VITE_SAME_ORIGIN === "true";
+const BASE = sameOrigin ? "" : (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+export const apiEnabled = sameOrigin || BASE !== "";
 const CSRF_KEY = "jl-csrf";
 const getCsrf = () => {
   try {

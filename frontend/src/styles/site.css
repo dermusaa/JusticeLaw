@@ -923,7 +923,7 @@ select option {
   grid-template-columns: 1.4fr 1fr 1fr 1.2fr;
   gap: 28px;
 }
-.footer h4 {
+.footer h2 {
   font-size: 13px;
   margin-bottom: 10px;
   color: var(--gold-light);
@@ -1254,6 +1254,9 @@ select option {
   color: var(--muted);
   padding: 28px !important;
 }
+.photo-source {
+  display: contents;
+}
 .badge {
   display: inline-block;
   padding: 3px 10px;
@@ -1267,7 +1270,7 @@ select option {
   color: #fff;
 }
 .badge-green {
-  background: var(--green);
+  background: #237548;
   color: #fff;
 }
 .badge-gold {

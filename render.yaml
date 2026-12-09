@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: justicelaw
+    runtime: node
+    region: frankfurt
+    plan: 0.5c-512mb
+    autoDeployTrigger: 'off'
+    buildCommand: npm ci --include=dev --prefix frontend && VITE_BASE=/ VITE_SAME_ORIGIN=true npm run build --prefix frontend && npm ci --include=dev --prefix backend && npm run prisma:generate --prefix backend
+    preDeployCommand: npm run prisma:deploy --prefix backend
+    startCommand: npm start --prefix backend
+    healthCheckPath: /api/ready
+    envVars:
+      - key: NODE_VERSION
+        value: 24.14.0
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: FRONTEND_DIST
+        value: ../frontend/dist
+      - key: TRUST_PROXY_HOPS
+        value: '1'
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: SMTP_URL
+        sync: false
+      - key: MAIL_FROM
+        sync: false
