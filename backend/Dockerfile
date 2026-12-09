@@ -2,10 +2,11 @@ FROM node:20-slim
 RUN apt-get update -y && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY package*.json ./
-RUN npm ci --omit=dev
+RUN npm ci
 COPY prisma ./prisma
-RUN npx prisma generate
+RUN npm run prisma:generate && npm prune --omit=dev
 COPY src ./src
 USER node
+ENV HOST=0.0.0.0
 EXPOSE 4000
-CMD ["sh", "-c", "if [ -d prisma/migrations ]; then npx prisma migrate deploy; else npx prisma db push; fi && node src/server.js"]
+CMD ["node", "src/server.js"]

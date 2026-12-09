@@ -4,31 +4,112 @@
 const BASE = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
 export const apiEnabled = BASE !== "";
 const CSRF_KEY = "jl-csrf";
-const getCsrf = () => { try { return sessionStorage.getItem(CSRF_KEY) || ""; } catch { return ""; } };
-const setCsrf = (t) => { try { t ? sessionStorage.setItem(CSRF_KEY, t) : sessionStorage.removeItem(CSRF_KEY); } catch { /* ignore */ } };
+const getCsrf = () => {
+  try {
+    return sessionStorage.getItem(CSRF_KEY) || "";
+  } catch {
+    return "";
+  }
+};
+const setCsrf = (t) => {
+  try {
+    t
+      ? sessionStorage.setItem(CSRF_KEY, t)
+      : sessionStorage.removeItem(CSRF_KEY);
+  } catch {
+    /* ignore */
+  }
+};
 
 export class ApiError extends Error {
-  constructor(message, status, fields) { super(message); this.status = status; this.fields = fields || {}; }
+  constructor(message, status, fields) {
+    super(message);
+    this.status = status;
+    this.fields = fields || {};
+  }
 }
 
 async function request(path, { method = "GET", body } = {}) {
   let res;
   try {
     res = await fetch(`${BASE}/api${path}`, {
-      method, credentials: "include",
-      headers: { ...(body ? { "Content-Type": "application/json" } : {}), ...(method !== "GET" && getCsrf() ? { "X-CSRF-Token": getCsrf() } : {}) },
+      method,
+      credentials: "include",
+      headers: {
+        ...(body ? { "Content-Type": "application/json" } : {}),
+        ...(method !== "GET" && getCsrf() ? { "X-CSRF-Token": getCsrf() } : {}),
+      },
       body: body ? JSON.stringify(body) : undefined,
     });
-  } catch { throw new ApiError("Cannot reach the server. Please try again.", 0); }
+  } catch {
+    throw new ApiError("Cannot reach the server. Please try again.", 0);
+  }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(data.error || "Request failed.", res.status, data.fields);
+  if (!res.ok)
+    throw new ApiError(
+      data.error || "Request failed.",
+      res.status,
+      data.fields,
+    );
   return data;
 }
 
 export const api = {
-  async login(email, password) { const r = await request("/auth/login", { method: "POST", body: { email, password } }); setCsrf(r.csrfToken); return r.user; },
-  async me() { const r = await request("/auth/me"); setCsrf(r.csrfToken || ""); return r.user || null; },
-  async logout() { try { await request("/auth/logout", { method: "POST" }); } finally { setCsrf(""); } },
-  consultation: (v) => request("/consultations", { method: "POST", body: { name: v.name, email: v.email, phone: v.phone, practiceArea: v.area, message: v.message, website: v.website || undefined } }),
+  register: (body) => request("/auth/register", { method: "POST", body }),
+  recover: (email) => request("/auth/forgot-password", { method: "POST", body: { email } }),
+  verify: (token) => request("/auth/verify-email", { method: "POST", body: { token } }),
+  resetPassword: (body) => request("/auth/reset-password", { method: "POST", body }),
+  profile: (body) => request("/auth/profile", { method: "PATCH", body }),
+  publicContent: (path) => request(`/${path}`),
+  adminList: (collection) => request(`/admin/${collection}`),
+  adminWrite: (collection, method, id, body) =>
+    request(`/admin/${collection}${id ? `/${encodeURIComponent(id)}` : ""}`, { method, body }),
+  async login(email, password) {
+    const r = await request("/auth/login", {
+      method: "POST",
+      body: { email, password },
+    });
+    setCsrf(r.csrfToken);
+    return r.user;
+  },
+  async me() {
+    const r = await request("/auth/me");
+    setCsrf(r.csrfToken || "");
+    return r.user || null;
+  },
+  async logout() {
+    await request("/auth/logout", { method: "POST" });
+    setCsrf("");
+  },
+  consultation: (v) =>
+    request("/consultations", {
+      method: "POST",
+      body: {
+        name: v.name,
+        email: v.email,
+        phone: v.phone,
+        practiceArea: v.area,
+        message: v.message,
+        website: v.website || undefined,
+      },
+    }),
   cases: () => request("/cases"),
+  portal: () => request("/portal"),
+  sendMessage: (id, body) => request(`/portal/conversations/${encodeURIComponent(id)}/messages`, { method: "POST", body: { body } }),
+  caseStatus: (id, status) => request(`/cases/${encodeURIComponent(id)}/status`, { method: "PATCH", body: { status } }),
+  caseUpdate: (id, message) => request(`/cases/${encodeURIComponent(id)}/updates`, { method: "POST", body: { message } }),
+
+  adminStats: () => request("/admin/stats"),
+
+  adminUsers: () => request("/admin/users"),
+  adminSetUserActive: (id, isActive) =>
+    request(`/admin/users/${encodeURIComponent(id)}/active`, { method: "PATCH", body: { isActive } }),
+
+  adminConsultations: () => request("/admin/consultations"),
+
+  adminSetConsultationStatus: (id, status) =>
+    request(`/admin/consultations/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: { status },
+    }),
 };

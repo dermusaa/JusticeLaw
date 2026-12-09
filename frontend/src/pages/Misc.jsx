@@ -36,7 +36,9 @@ export function Blog() {
 }
 export function Article() {
   const { id } = useParams();
-  const a = useStore().data.posts.find((x) => x.id === id);
+  const { data, loading } = useStore();
+  const a = data.posts.find((x) => x.id === id);
+  if (!a && loading) return <p className="loading" role="status">Loading article…</p>;
   if (!a) return <NotFound />;
   return <section className="section page"><div className="container narrow"><Link to="/blog" className="back">← All articles</Link><span className="cat static">{a.category}</span><h1 className="h1">{a.title}</h1><p className="muted small">{a.date}</p>{String(a.body).split("\n\n").map((t, i) => <p key={i} className="lead">{t}</p>)}</div></section>;
 }

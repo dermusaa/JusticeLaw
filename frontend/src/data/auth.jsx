@@ -1,6 +1,6 @@
 // DEMO authentication only. This is not real security: accounts and the shared demo
 // password are visible in the client bundle. Real auth lives in /backend (Argon2id + server sessions).
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { useStore } from "./store.jsx";
 import { DEMO_PASSWORD } from "./seed.js";
 import { api, apiEnabled } from "../api/client.js";
@@ -13,10 +13,18 @@ export const homeFor = (role) => (role === "ADMIN" ? "/admin" : role === "LAWYER
 
 export function AuthProvider({ children }) {
   const store = useStore();
-  const [user, setUser] = useState(read);
-  const set = (u) => { setUser(u); try { u ? sessionStorage.setItem(KEY, JSON.stringify(u)) : sessionStorage.removeItem(KEY); } catch { /* ignore */ } };
+  const [user, setUser] = useState(() => apiEnabled ? null : read());
+  const [loading, setLoading] = useState(apiEnabled);
+  useEffect(() => {
+    if (!apiEnabled) return;
+    let current = true;
+    api.me().then((account) => { if (current) setUser(account); }).catch(() => {})
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
+  }, []);
+  const set = (u) => { setUser(u); if (!apiEnabled) { try { u ? sessionStorage.setItem(KEY, JSON.stringify(u)) : sessionStorage.removeItem(KEY); } catch { /* ignore */ } } };
   const login = async (email, password) => {
-    if (apiEnabled) { try { const u = await api.login(email, password); set(u); return { ok: true, user: u }; } catch (e) { return { ok: false, error: e.status === 0 ? e.message : "Invalid email or password." }; } }
+    if (apiEnabled) { try { const u = await api.login(email, password); set(u); return { ok: true, user: u }; } catch (e) { return { ok: false, error: e.message }; } }
     const u = store.data.users.find((x) => x.email.toLowerCase() === email.trim().toLowerCase());
     if (!u || password !== DEMO_PASSWORD) return { ok: false, error: "Invalid email or password." };
     set(u); return { ok: true, user: u };
@@ -27,6 +35,9 @@ export function AuthProvider({ children }) {
     const u = store.add("users", { email: email.trim(), name, role: "CLIENT", clientId: client.id });
     set(u); return { ok: true, user: u };
   };
-  return <Ctx.Provider value={{ user, login, register, logout: () => { if (apiEnabled) api.logout().catch(() => {}); set(null); } }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ user, loading, login, register, setUser, logout: async () => {
+    if (apiEnabled) await api.logout();
+    set(null);
+  } }}>{children}</Ctx.Provider>;
 }
 export const useAuth = () => useContext(Ctx);

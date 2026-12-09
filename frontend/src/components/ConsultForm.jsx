@@ -4,6 +4,13 @@ import { useStore } from "../data/store.jsx";
 import { api, apiEnabled } from "../api/client.js";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+function Field({ id, label, children, error }) {
+  return <div className="field">
+    <label htmlFor={`cf-${id}`}>{label}<span aria-hidden="true"> *</span></label>
+    {children}
+    {error && <p className="err" id={`cf-${id}-e`} role="alert">{error}</p>}
+  </div>;
+}
 export function validate(v) {
   const e = {};
   if (v.name.trim().length < 2) e.name = "Please enter your full name.";
@@ -28,12 +35,16 @@ export default function ConsultForm({ title }) {
     setErrors(errs);
     if (Object.keys(errs).length) { document.getElementById(`cf-${Object.keys(errs)[0]}`)?.focus(); return; }
     if (v.website) { setState("success"); return; } // honeypot filled: silently drop
-    if (Date.now() - last.current < 10000) { setState("error"); return; } // demo throttle
+    if (!apiEnabled && Date.now() - last.current < 10000) { setState("error"); return; }
     last.current = Date.now();
     setState("loading");
     if (apiEnabled) { // full-stack mode: stored in PostgreSQL by the backend
       api.consultation(v).then(() => { setState("success"); setV({ name: "", email: "", phone: "", area: "", message: "", website: "" }); })
-        .catch((err) => { if (err.fields && Object.keys(err.fields).length) setErrors(err.fields); setState("error"); });
+        .catch((err) => {
+          const { practiceArea, ...fields } = err.fields;
+          setErrors({ ...fields, area: practiceArea });
+          setState("error");
+        });
       return;
     }
     setTimeout(() => {
@@ -42,9 +53,6 @@ export default function ConsultForm({ title }) {
     }, 700);
   };
 
-  const F = ({ id, label, children, req = true }) => (
-    <div className="field"><label htmlFor={`cf-${id}`}>{label}{req && <span aria-hidden="true"> *</span>}</label>{children}{errors[id] && <p className="err" id={`cf-${id}-e`} role="alert">{errors[id]}</p>}</div>
-  );
   const a11y = (id) => ({ id: `cf-${id}`, "aria-invalid": !!errors[id], "aria-describedby": errors[id] ? `cf-${id}-e` : undefined });
 
   if (state === "success") return (
@@ -52,13 +60,13 @@ export default function ConsultForm({ title }) {
   );
   return (
     <form className="form-card" onSubmit={submit} noValidate aria-label={title || "Consultation request"}>
-      <F id="name" label="Full Name"><input {...a11y("name")} value={v.name} onChange={set("name")} autoComplete="name" /></F>
-      <F id="email" label="Email Address"><input {...a11y("email")} type="email" value={v.email} onChange={set("email")} autoComplete="email" /></F>
-      <F id="phone" label="Phone Number"><input {...a11y("phone")} type="tel" value={v.phone} onChange={set("phone")} autoComplete="tel" /></F>
-      <F id="area" label="Practice Area">
+      <Field id="name" label="Full Name" error={errors.name}><input {...a11y("name")} value={v.name} onChange={set("name")} autoComplete="name" /></Field>
+      <Field id="email" label="Email Address" error={errors.email}><input {...a11y("email")} type="email" value={v.email} onChange={set("email")} autoComplete="email" /></Field>
+      <Field id="phone" label="Phone Number" error={errors.phone}><input {...a11y("phone")} type="tel" value={v.phone} onChange={set("phone")} autoComplete="tel" /></Field>
+      <Field id="area" label="Practice Area" error={errors.area}>
         <select {...a11y("area")} value={v.area} onChange={set("area")}><option value="">Select an area</option>{data.practiceAreas.map((p) => <option key={p.id} value={p.name}>{p.name}</option>)}</select>
-      </F>
-      <F id="message" label="Your Message"><textarea {...a11y("message")} rows="3" value={v.message} onChange={set("message")} /></F>
+      </Field>
+      <Field id="message" label="Your Message" error={errors.message}><textarea {...a11y("message")} rows="3" value={v.message} onChange={set("message")} /></Field>
       <div className="hp" aria-hidden="true"><label>Website<input tabIndex="-1" autoComplete="off" value={v.website} onChange={set("website")} /></label></div>
       {state === "error" && <p className="err" role="alert">{apiEnabled ? "We could not send your request. Please check the form and try again." : "Please wait a few seconds before sending another request."}</p>}
       <button className="btn btn-gold btn-block" disabled={state === "loading"}><Icon name="calendar" size={16} />{state === "loading" ? "Sending…" : "Book Consultation"}</button>

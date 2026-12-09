@@ -5,14 +5,17 @@ import * as c from "../controllers/publicContentController.js";
 import authRoutes from "./authRoutes.js";
 import caseRoutes from "./caseRoutes.js";
 import adminRoutes from "./adminRoutes.js";
+import { publicSiteContent } from "./managementRoutes.js";
+import portalRoutes from "./portalRoutes.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
-import { submitContact } from "../controllers/contactController.js";
+import { submitContact, submitConsultation } from "../controllers/contactController.js";
 
 // Stricter limit for the public form to reduce spam.
 const contactLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: "draft-7", legacyHeaders: false });
 
 const router = Router();
-router.get("/health", (_req, res) => res.json({ status: "ok", uptime: process.uptime() }));
+router.get("/health", (_req, res) => res.json({ status: "ok" }));
+router.get("/site-content", publicSiteContent);
 router.get("/practice-areas", c.practiceAreas);
 router.get("/practice-areas/:slug", c.practiceAreaBySlug);
 router.get("/testimonials", c.testimonials);
@@ -22,6 +25,8 @@ router.get("/lawyers", c.lawyers);
 router.get("/lawyers/:slug", c.lawyerBySlug);
 router.use("/auth", authRoutes);
 router.use("/cases", requireAuth, caseRoutes);
+router.use("/portal", portalRoutes);
 router.use("/admin", requireRole("ADMIN"), adminRoutes);
 router.post("/contact", contactLimiter, submitContact);
+router.post("/consultations", contactLimiter, submitConsultation);
 export default router;

@@ -227,6 +227,7 @@ export function StatusBadge({ status }) {
     Contacted: "blue",
     Scheduled: "blue",
     Done: "green",
+    Resolved: "green",
   };
 
   const color = colors[status] || "gold";

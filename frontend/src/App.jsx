@@ -12,9 +12,11 @@ import Lawyers, { LawyerProfile } from "./pages/Lawyers.jsx";
 import CaseStudies, { CaseStudyDetail } from "./pages/CaseStudies.jsx";
 import { BookPage } from "./pages/Book.jsx";
 import { Contact, About, Legal, Blog, Article } from "./pages/Misc.jsx";
-import { Login, Register, Forgot, VerifyEmail } from "./pages/Auth.jsx";
+import { Login, Register, Forgot, VerifyEmail, ResetPassword } from "./pages/Auth.jsx";
 import NotFound from "./pages/NotFound.jsx";
 import { RequireRole, DashLayout } from "./components/Dash.jsx";
+import { apiEnabled } from "./api/client.js";
+import { LiveAdminStore } from "./data/liveStore.jsx";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -95,34 +97,34 @@ const adm = (name) =>
 
 const por = (name) =>
   lazy(() =>
-    import("./portal/Portal.jsx").then((m) => ({
-      default: m[name],
-    })),
+    apiEnabled ? import("./portal/LivePortal.jsx").then((m) => ({ default: m.LivePortalPage }))
+      : import("./portal/Portal.jsx").then((m) => ({ default: m[name] })),
   );
 
 const items = {
   admin: lazy(() =>
     import("./admin/Admin.jsx").then((m) => ({
-      default: () => (
-        <DashLayout sub="Admin Panel" items={m.adminItems} who="Admin" />
-      ),
+      default: () => {
+        const layout = <DashLayout sub="Admin Panel" items={m.adminItems} who="Admin" />;
+        return apiEnabled ? <LiveAdminStore>{layout}</LiveAdminStore> : layout;
+      },
     })),
   ),
 
   client: lazy(() =>
-    import("./portal/Portal.jsx").then((m) => ({
-      default: () => <DashLayout sub="Client Portal" items={m.clientItems} />,
-    })),
+    portalLayout("Client Portal", "clientItems"),
   ),
 
   lawyer: lazy(() =>
-    import("./portal/Portal.jsx").then((m) => ({
-      default: () => (
-        <DashLayout sub="Lawyer Dashboard" items={m.lawyerItems} />
-      ),
-    })),
+    portalLayout("Lawyer Dashboard", "lawyerItems"),
   ),
 };
+
+async function portalLayout(sub, key) {
+  const demo = await import("./portal/Portal.jsx");
+  const Layout = apiEnabled ? (await import("./portal/LivePortal.jsx")).LivePortalLayout : DashLayout;
+  return { default: () => <Layout sub={sub} items={demo[key]} /> };
+}
 
 const AdminLayout = items.admin;
 const ClientLayout = items.client;
@@ -215,6 +217,7 @@ export default function App() {
             <Route path="register" element={<Register />} />
             <Route path="forgot-password" element={<Forgot />} />
             <Route path="verify-email" element={<VerifyEmail />} />
+            <Route path="reset-password" element={<ResetPassword />} />
             <Route path="*" element={<NotFound />} />
           </Route>
 

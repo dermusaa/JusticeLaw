@@ -14,3 +14,11 @@ Per the original project notes: Argon2id hashing, DB-hashed sessions in HttpOnly
 
 ## Remaining limitations
 Full-stack mode needs an independent security review, dependency audit (`npm audit`), HTTPS, a CSP, upload scanning, backup/retention policy and legal review of privacy terms before real client data is handled.
+
+## This session
+No backend code was changed or run. Added only front-end motion code (no `innerHTML`, no new network calls) and a prepared, inactive GitHub Pages workflow with least-privilege permissions. `npm audit` was not run (no registry). No credentials were found or added; `.env` files remain git-ignored.
+
+## Second session
+- New `frontend/src/api/client.js`: `credentials: "include"`, CSRF token sent from sessionStorage (it is a per-session token the server also checks; the session itself stays in an HttpOnly cookie the script cannot read). No secrets, keys or tokens are in the code; `frontend/.env.example` holds only a public API URL placeholder.
+- In API mode the demo login panel and demo password are hidden. The demo build still ships its public demo password by design.
+- The API client was tested only against a stub. Origin and CSRF enforcement of the real backend remain untested, as does CORS (`CLIENT_ORIGIN` must exactly equal the frontend origin).

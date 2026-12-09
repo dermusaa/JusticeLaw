@@ -14,6 +14,8 @@ export const register = asyncHandler(async (req, res) => {
 
 export const login = asyncHandler(async (req, res) => {
   const user = await auth.login(req.body.email, req.body.password);
+  // Session rotation: never reuse a pre-login session id (prevents fixation); drop the old one.
+  if (req.cookies?.[COOKIE]) await destroySession(req.cookies[COOKIE]);
   const token = await createSession(user.id, { ip: req.ip, userAgent: req.get("user-agent") });
   res.cookie(COOKIE, token, cookieOptions(SESSION_TTL_MS));
   await audit(user.id, "auth.login", "User", user.id, null, req.ip);

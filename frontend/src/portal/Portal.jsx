@@ -79,9 +79,24 @@ export function Profile() {
   return (<><PageTitle title="Profile" sub="Manage your details" /><form className="panel narrow-form" onSubmit={save}><div className="field"><label htmlFor="p-name">Full name</label><input id="p-name" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} /></div><div className="field"><label htmlFor="p-email">Email</label><input id="p-email" value={user.email} disabled /></div><div className="field"><label htmlFor="p-phone">Phone</label><input id="p-phone" value={v.phone} onChange={(e) => setV({ ...v, phone: e.target.value })} /></div><button className="btn btn-gold btn-sm">Save profile</button>{ok && <span role="status" className="ok"> Saved</span>}</form></>);
 }
 export function CalendarPage() {
-  const s = useScope("lawyer"); const now = new Date(); const y = now.getFullYear(), m = now.getMonth();
+  const s = useScope("lawyer");
+  const events = [
+    ...s.cases.map((c) => ({ date: c.date + "T00:00:00", label: `Case: ${c.title}` })),
+    ...s.appts.map((q) => ({ date: q.createdAt, label: `Consult: ${q.name}` })),
+  ];
+  return <Calendar events={events} />;
+}
+export function Calendar({ events }) {
+  const now = new Date(); const y = now.getFullYear(), m = now.getMonth();
   const first = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate();
-  const ev = useMemo(() => { const e = {}; const add = (d, t) => { const dt = new Date(d); if (dt.getMonth() === m && dt.getFullYear() === y) (e[dt.getDate()] ||= []).push(t); }; s.cases.forEach((c) => add(c.date + "T00:00:00", `Case: ${c.title}`)); s.appts.forEach((q) => add(q.createdAt, `Consult: ${q.name}`)); return e; }, [s.cases, s.appts, m, y]);
+  const ev = useMemo(() => {
+    const byDay = {};
+    for (const event of events) {
+      const day = new Date(event.date);
+      if (day.getMonth() === m && day.getFullYear() === y) (byDay[day.getDate()] ||= []).push(event.label);
+    }
+    return byDay;
+  }, [events, m, y]);
   const cells = [...Array(first).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
   return (<><PageTitle title="Calendar" sub={now.toLocaleDateString("en-US", { month: "long", year: "numeric" })} /><div className="cal" role="grid">{["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => <div key={d} className="cal-h" role="columnheader">{d}</div>)}{cells.map((d, i) => <div key={i} role="gridcell" className={`cal-c ${d === now.getDate() ? "today" : ""}`}>{d && <><span>{d}</span>{(ev[d] || []).slice(0, 2).map((t, k) => <em key={k}>{t}</em>)}</>}</div>)}</div></>);
 }

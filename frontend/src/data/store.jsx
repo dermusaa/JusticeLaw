@@ -16,7 +16,7 @@ function load() {
 }
 function save(n, rows) { try { localStorage.setItem(`${VERSION}:${n}`, JSON.stringify(rows)); } catch { /* storage unavailable: demo continues in memory */ } }
 
-const Ctx = createContext(null);
+export const StoreContext = createContext(null);
 export function StoreProvider({ children }) {
   const [data, setData] = useState(load);
   const actor = useCallback(() => { try { return JSON.parse(sessionStorage.getItem("jl-demo-session"))?.email || "visitor"; } catch { return "visitor"; } }, []);
@@ -38,7 +38,7 @@ export function StoreProvider({ children }) {
     remove: (n, id) => write(n, data[n].filter((r) => r.id !== id), `delete ${id}`),
     reset: () => { for (const n of COLLECTIONS) { try { localStorage.removeItem(`${VERSION}:${n}`); } catch { /* ignore */ } } setData(load()); },
   }), [data, write]);
-  return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
+  return <StoreContext.Provider value={api}>{children}</StoreContext.Provider>;
 }
-export const useStore = () => useContext(Ctx);
+export const useStore = () => useContext(StoreContext);
 export const useSettings = () => useStore().data.settings[0];

@@ -16,7 +16,7 @@ const res = await esbuild.build({
   entryPoints: [path.join(root, "src/main.jsx")], bundle: true, splitting: true, format: "esm", outdir: path.join(out, "assets"),
   minify: !process.env.NOMIN, jsx: "automatic", loader: { ".jsx": "jsx", ".js": "jsx" }, nodePaths: [NM], metafile: true, logLevel: "warning",
   alias: useReal ? {} : { "react-router-dom": path.join(here, "router-shim.jsx") },
-  define: { "process.env.NODE_ENV": '"production"' },
+  define: { "process.env.NODE_ENV": '"production"', "import.meta.env.BASE_URL": JSON.stringify(base), "import.meta.env.VITE_API_URL": JSON.stringify(process.env.VITE_API_URL ?? ""), "import.meta.env.VITE_DEMO": JSON.stringify(process.env.VITE_DEMO ?? "true"), "import.meta.env.DEV": "false", "import.meta.env.PROD": "true", "import.meta.env.MODE": '"production"', "import.meta.env": "{}" },
 });
 let html = fs.readFileSync(path.join(root, "index.html"), "utf8").replace(/%BASE_URL%/g, base)
   .replace('<script type="module" src="/src/main.jsx"></script>', `<link rel="stylesheet" href="${base}assets/main.css"><script type="module" src="${base}assets/main.js"></script>`);

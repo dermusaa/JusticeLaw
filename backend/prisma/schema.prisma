@@ -8,10 +8,32 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum Role { CLIENT LAWYER ADMIN }
-enum CaseStatus { INTAKE EVALUATION ACTIVE ON_HOLD CLOSED }
-enum AppointmentStatus { PENDING CONFIRMED CANCELLED COMPLETED }
-enum ContactStatus { NEW IN_PROGRESS RESOLVED }
+enum Role {
+  CLIENT
+  LAWYER
+  ADMIN
+}
+
+enum CaseStatus {
+  INTAKE
+  EVALUATION
+  ACTIVE
+  ON_HOLD
+  CLOSED
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
+
+enum ContactStatus {
+  NEW
+  IN_PROGRESS
+  RESOLVED
+}
 
 model User {
   id              String    @id @default(cuid())
@@ -47,10 +69,11 @@ model Session {
   id        String   @id // SHA-256 hash of the session token, never the raw token
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  expiresAt DateTime
-  userAgent String?
-  ip        String?
-  createdAt DateTime @default(now())
+  expiresAt  DateTime
+  lastSeenAt DateTime @default(now()) // inactivity timeout (30 min)
+  userAgent  String?
+  ip         String?
+  createdAt  DateTime @default(now())
 
   @@index([userId])
   @@index([expiresAt])
@@ -276,6 +299,20 @@ model ContactRequest {
   @@index([status])
 }
 
+// Public consultation booking form (name, email, phone, practice area, message).
+model ConsultationRequest {
+  id           String        @id @default(cuid())
+  name         String
+  email        String
+  phone        String
+  practiceArea String
+  message      String
+  status       ContactStatus @default(NEW)
+  createdAt    DateTime      @default(now())
+
+  @@index([status, createdAt])
+}
+
 model AuditLog {
   id         String   @id @default(cuid())
   actorId    String?
@@ -290,4 +327,12 @@ model AuditLog {
   @@index([actorId])
   @@index([entityType, entityId])
   @@index([createdAt])
+}
+
+model SiteContent {
+  collection String
+  id         String
+  value      Json
+
+  @@id([collection, id])
 }

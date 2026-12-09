@@ -15,7 +15,10 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
       - run: npm ci
       - run: npm run build
-        env: { VITE_BASE: /JusticeLaw/ }
+        env:
+          VITE_BASE: /JusticeLaw/
+          VITE_API_URL: "/"
+          VITE_DEMO: "true"
       - run: cp dist/index.html dist/404.html
       - uses: actions/upload-pages-artifact@v3
         with: { path: frontend/dist }

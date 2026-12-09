@@ -6,7 +6,7 @@ const { chromium } = createRequire(NM + "/")("playwright");
 const [base, out, ...only] = process.argv.slice(2);
 fs.mkdirSync(out, { recursive: true });
 const D = { width: 1440, height: 900 }, M = { width: 390, height: 844 };
-const login = (role) => async (p) => { await p.goto(base + "#/login"); await p.reload(); await p.waitForSelector("#l-email"); await p.getByRole("button", { name: role, exact: true }).click(); await p.waitForTimeout(900); };
+const login = (role) => async (p) => { await p.goto(base + "#/login"); await p.reload(); await p.waitForSelector("#l-email"); await p.locator("details.demo-box summary").click(); await p.getByRole("button", { name: role, exact: true }).click(); await p.waitForTimeout(900); };
 const shots = [
   ["01-homepage", "#/", D, null, true], ["02-practice-areas", "#/practice-areas", D], ["03-lawyers", "#/lawyers", D], ["04-case-studies", "#/cases", D],
   ["05-consultation-booking", "#/book", D], ["06-client-login", "#/login", D],
@@ -18,11 +18,12 @@ const browser = await chromium.launch();
 const errors = []; const ignore = /fonts\.(googleapis|gstatic)|ERR_TUNNEL_CONNECTION_FAILED/; // sandbox blocks Google Fonts
 for (const [name, hash, vp, pre, full] of shots) {
   if (only.length && !only.includes(name)) continue;
-  const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1 }); const p = await ctx.newPage();
+  const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1 }); const p = await ctx.newPage(); await p.route(/fonts\.(googleapis|gstatic)/, (r) => r.abort());
   p.on("console", (m) => m.type() === "error" && errors.push(`${name}: ${m.text()}`)); p.on("pageerror", (e) => errors.push(`${name}: ${e.message}`));
   p.on("requestfailed", (r) => errors.push(`${name}: request failed ${r.url()}`));
   await p.goto(base); if (pre) await pre(p);
   await p.goto(base + hash); await p.reload(); await p.waitForTimeout(700);
+  await p.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 500) { window.scrollTo(0, y); await new Promise(r => setTimeout(r, 60)); } window.scrollTo(0, 0); await Promise.all([...document.images].map(i => i.complete ? 1 : new Promise(r => { i.onload = i.onerror = r; }))); }); await p.waitForTimeout(300);
   const ov = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   await p.screenshot({ path: `${out}/${name}.png`, fullPage: !!full });
   console.log(name, ov > 0 ? `OVERFLOW ${ov}px` : "ok");

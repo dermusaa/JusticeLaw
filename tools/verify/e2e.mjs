@@ -6,8 +6,8 @@ const base = process.argv[2]; const results = []; const jserrors = [];
 const t = async (name, fn) => { try { await fn(); results.push([name, true]); } catch (e) { results.push([name, false, String(e.message).split("\n")[0]]); } };
 const ok = (c, m) => { if (!c) throw new Error(m); };
 const browser = await chromium.launch();
-const mk = async (vp = { width: 1280, height: 800 }) => { const c = await browser.newContext({ viewport: vp }); const p = await c.newPage(); p.on("pageerror", (e) => jserrors.push(e.message)); return p; };
-const login = async (p, role) => { await p.goto(base + "#/login"); await p.reload(); await p.getByRole("button", { name: role, exact: true }).click(); await p.waitForTimeout(800); };
+const mk = async (vp = { width: 1280, height: 800 }) => { const c = await browser.newContext({ viewport: vp, reducedMotion: "reduce" }); const p = await c.newPage(); await p.route(/fonts\.(googleapis|gstatic)/, (r) => r.abort()); p.on("pageerror", (e) => jserrors.push(e.message)); return p; };
+const login = async (p, role) => { await p.goto(base + "#/login"); await p.reload(); await p.locator("details.demo-box summary").click(); await p.getByRole("button", { name: role, exact: true }).click(); await p.waitForTimeout(800); };
 
 const p = await mk();
 await t("home renders hero + 4 stats + 6 practice cards", async () => { await p.goto(base); ok(await p.locator("h1").innerText().then((x) => /Professional/.test(x)), "h1"); ok((await p.locator(".stats div").count()) === 4, "stats"); ok((await p.locator(".practice").count()) === 6, "cards"); });

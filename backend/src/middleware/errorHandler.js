@@ -1,5 +1,4 @@
 // 404 + centralized error handling. Never leaks details in production.
-import { env } from "../config/env.js";
 
 export function notFound(_req, res) {
   res.status(404).json({ error: "Not found" });
@@ -7,9 +6,12 @@ export function notFound(_req, res) {
 
 // eslint-disable-next-line no-unused-vars
 export function errorHandler(err, _req, res, _next) {
-  const status = err.status || 500;
-  if (status >= 500) console.error(err);
+  // body-parser errors (malformed JSON, too large) carry a 4xx status; never echo internals.
+  const status = err.status || err.statusCode || 500;
+  if (err.type === "entity.parse.failed") return res.status(400).json({ error: "Malformed JSON body." });
+  if (err.type === "entity.too.large") return res.status(413).json({ error: "Request body too large." });
+  if (status >= 500) console.error("Request failed", { name: err.name, code: err.code });
   res.status(status).json({
-    error: status >= 500 && env.NODE_ENV === "production" ? "Internal server error" : err.message,
+    error: status >= 500 ? "Internal server error" : err.message,
   });
 }

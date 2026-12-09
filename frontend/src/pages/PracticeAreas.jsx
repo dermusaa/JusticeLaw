@@ -22,14 +22,16 @@ export default function PracticeAreas() {
 }
 export function PracticeDetail() {
   const { id } = useParams();
-  const p = useStore().data.practiceAreas.find((x) => x.id === id);
+  const { data, loading } = useStore();
+  const p = data.practiceAreas.find((x) => x.id === id);
+  if (!p && loading) return <p className="loading" role="status">Loading practice area…</p>;
   if (!p) return <NotFound />;
   return (
     <section className="section page"><div className="container narrow">
       <Link to="/practice-areas" className="back">← All practice areas</Link>
       <Icon name={p.icon} size={36} className="gold-icon" /><h1 className="h1">{p.name}</h1>
       <p className="lead">{p.long}</p>
-      <h3>What we cover</h3><ul className="ticks">{p.points.map((x) => <li key={x}><Icon name="check" size={16} />{x}</li>)}</ul>
+      {p.points.length > 0 && <><h3>What we cover</h3><ul className="ticks">{p.points.map((x) => <li key={x}><Icon name="check" size={16} />{x}</li>)}</ul></>}
       <Link to="/book" className="btn btn-gold">Book a Consultation</Link>
     </div></section>
   );
