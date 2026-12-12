@@ -22,7 +22,7 @@ const lawyerSelect = {
 };
 const caseInclude = {
   client: { select: userSelect },
-  lawyer: { select: { id: true, user: { select: { firstName: true, lastName: true } } } },
+  lawyer: { select: { id: true, user: { select: { id: true, firstName: true, lastName: true } } } },
   practiceArea: { select: { id: true, name: true } },
 };
 const slug = (s) => `${s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "entry"}-${randomUUID().slice(0, 8)}`;
@@ -31,12 +31,13 @@ const caseSchema = z.object({
   status: z.enum(["INTAKE", "EVALUATION", "ACTIVE", "ON_HOLD", "CLOSED"]),
   createdAt: z.iso.date(),
 });
-async function caseData(input, existing) {
+async function caseData(input, existing, tx) {
   const [client, lawyer, area] = await Promise.all([
-    prisma.user.findFirst({ where: { id: input.clientId, role: "CLIENT" }, select: { isActive: true } }),
-    input.lawyerId && prisma.lawyerProfile.findUnique({ where: { id: input.lawyerId }, select: { user: { select: { isActive: true } } } }),
-    prisma.practiceArea.findUnique({ where: { id: input.practiceAreaId }, select: { id: true } }),
+    tx.user.findFirst({ where: { id: input.clientId, role: "CLIENT" }, select: { isActive: true } }),
+    input.lawyerId && tx.lawyerProfile.findUnique({ where: { id: input.lawyerId }, select: { user: { select: { isActive: true } } } }),
+    tx.practiceArea.findUnique({ where: { id: input.practiceAreaId }, select: { id: true } }),
   ]);
+  if (existing && existing.clientId !== input.clientId) throw new HttpError(409, "Case ownership cannot be transferred. Create a separate case for this client.");
   if (!client || (!client.isActive && input.clientId !== existing?.clientId))
     throw new HttpError(400, "Choose an active client.");
   if (input.lawyerId && (!lawyer || (!lawyer.user.isActive && input.lawyerId !== existing?.lawyerId)))
@@ -88,16 +89,47 @@ function register(path, { schema, createSchema = schema, list, create, update, r
   if (remove) router.delete(`/${path}/:id`, record, mutation("removed", remove));
 }
 
+router.post("/notifications", validate(z.object({ userId: short, title: short, body: text.min(1).max(2000) })),
+  asyncHandler(async ({ body, user }, res) => {
+    const result = await prisma.$transaction(async tx => {
+      const recipient = await tx.user.findFirst({
+        where: { id: body.userId, isActive: true, role: { in: ["CLIENT", "LAWYER"] } },
+        select: { id: true },
+      });
+      if (!recipient) throw new HttpError(404, "Select an active portal account.");
+      const notice = await tx.notification.create({ data: body, select: { id: true } });
+      await tx.auditLog.create({ data: {
+        actorId: user.id, entityType: "Notification", entityId: notice.id, action: "notification.sent",
+      } });
+      return notice;
+    });
+    res.status(201).json(result);
+  }));
+
 register("cases", {
   schema: caseSchema,
   list: () => prisma.case.findMany({ include: caseInclude, orderBy: { updatedAt: "desc" } }),
-  create: async (value) => prisma.case.create({
-    data: { ...await caseData(value), reference: `JL-${randomUUID()}` }, include: caseInclude,
-  }),
-  update: async (id, value) => prisma.case.update({
-    where: { id }, data: await caseData(value, await prisma.case.findUnique({ where: { id } })), include: caseInclude,
-  }),
+  create: value => saveCase(value),
+  update: (id, value) => saveCase(value, id),
 });
+
+async function saveCase(value, id) {
+  return prisma.$transaction(async tx => {
+    const existing = id ? await tx.case.findUnique({ where: { id } }) : null;
+    if (id && !existing) throw new HttpError(404, "Case not found.");
+    const data = await caseData(value, existing, tx);
+    const row = id
+      ? await tx.case.update({ where: { id }, data, include: caseInclude })
+      : await tx.case.create({ data: { ...data, reference: "JL-" + randomUUID() }, include: caseInclude });
+    if (!existing || existing.status !== row.status || existing.lawyerId !== row.lawyerId) {
+      const recipients = [row.clientId, row.lawyer?.user.id].filter(Boolean);
+      await tx.notification.createMany({ data: recipients.map(userId => ({
+        userId, title: "Case updated", body: "Open your portal to review your cases.",
+      })) });
+    }
+    return row;
+  }, { isolationLevel: "Serializable" });
+}
 
 const clientSchema = z.object(name);
 register("clients", {
@@ -187,4 +219,5 @@ for (const [collection, schema] of Object.entries(siteSchemas)) {
   });
 }
 
+export { userSelect, lawyerSelect, caseInclude };
 export default router;

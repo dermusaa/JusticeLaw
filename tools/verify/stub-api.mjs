@@ -36,4 +36,4 @@ http.createServer(async (req, res) => {
     if (body.website) return send(201, { ok: true }); consultations.push({ name: body.name, practiceArea: body.practiceArea }); return send(201, { ok: true });
   }
   send(404, { error: "Not found." });
-}).listen(port, () => console.log("stub api on", port));
+}).listen(port, "127.0.0.1", () => console.log("stub api on", port));

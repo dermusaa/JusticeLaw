@@ -6,6 +6,7 @@ import Lenis from "lenis";
 import "lenis/dist/lenis.css";
 
 import Layout from "./components/Layout.jsx";
+import Search from "./pages/Search.jsx";
 import Home from "./pages/Home.jsx";
 import PracticeAreas, { PracticeDetail } from "./pages/PracticeAreas.jsx";
 import Lawyers, { LawyerProfile } from "./pages/Lawyers.jsx";
@@ -23,6 +24,11 @@ gsap.registerPlugin(ScrollTrigger);
 // Smooth scrolling for public pages only.
 function SmoothScroll() {
   const { pathname } = useLocation();
+
+  useEffect(() => {
+    const label = pathname.split("/").filter(Boolean).pop()?.replaceAll("-", " ");
+    document.title = (label ? label[0].toUpperCase() + label.slice(1) : "Professional Legal Services") + " | JusticeLaw";
+  }, [pathname]);
 
   const isDashboard = /^\/(admin|client|lawyer)(\/|$)/.test(pathname);
 
@@ -126,6 +132,8 @@ async function portalLayout(sub, key) {
   return { default: () => <Layout sub={sub} items={demo[key]} /> };
 }
 
+const AdminDocuments = adm("AdminDocuments");
+const AdminInbox = adm("AdminInbox");
 const AdminLayout = items.admin;
 const ClientLayout = items.client;
 const LawyerLayout = items.lawyer;
@@ -133,6 +141,7 @@ const LawyerLayout = items.lawyer;
 const [
   Dashboard,
   AdminConsultations,
+  AdminAppointments,
   AdminCases,
   AdminClients,
   AdminLawyers,
@@ -142,6 +151,7 @@ const [
 ] = [
   "Dashboard",
   "AdminConsultations",
+  "AdminAppointments",
   "AdminCases",
   "AdminClients",
   "AdminLawyers",
@@ -188,6 +198,7 @@ export default function App() {
           {/* Public website */}
           <Route element={<Layout />}>
             <Route index element={<Home />} />
+            <Route path="search" element={<Search />} />
             <Route path="about" element={<About />} />
 
             <Route path="practice-areas" element={<PracticeAreas />} />
@@ -227,6 +238,9 @@ export default function App() {
               <Route index element={<Dashboard />} />
 
               <Route path="consultations" element={<AdminConsultations />} />
+              {apiEnabled && <Route path="documents" element={<AdminDocuments />} />}
+              {apiEnabled && <Route path="inbox" element={<AdminInbox />} />}
+              {apiEnabled && <Route path="appointments" element={<AdminAppointments />} />}
 
               <Route path="cases" element={<AdminCases />} />
               <Route path="clients" element={<AdminClients />} />

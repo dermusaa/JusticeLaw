@@ -4,21 +4,21 @@ import { SectionHead } from "../components/Layout.jsx";
 import { useStore } from "../data/store.jsx";
 import NotFound from "./NotFound.jsx";
 
-export function PracticeGrid() {
+export function PracticeGrid({ heading: Heading = "h3" }) {
   const { data } = useStore();
   return (
     <div className="grid-3">
       {data.practiceAreas.map((p) => (
         <Link key={p.id} to={`/practice-areas/${p.id}`} className="card practice">
           <Icon name={p.icon} size={30} className="gold-icon" />
-          <h3>{p.name}</h3><p>{p.short}</p>
+          <Heading>{p.name}</Heading><p>{p.short}</p>
         </Link>
       ))}
     </div>
   );
 }
 export default function PracticeAreas() {
-  return <section className="section page"><div className="container"><SectionHead title="Our Practice Areas" sub="Comprehensive legal services to meet your needs" /><PracticeGrid /></div></section>;
+  return <section className="section page"><div className="container"><SectionHead heading="h1" title="Our Practice Areas" sub="Comprehensive legal services to meet your needs" /><PracticeGrid heading="h2" /></div></section>;
 }
 export function PracticeDetail() {
   const { id } = useParams();

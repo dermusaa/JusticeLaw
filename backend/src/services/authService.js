@@ -80,7 +80,7 @@ export async function requestPasswordReset(email) {
   const user = await prisma.user.findUnique({ where: { email } });
   if (!user || !user.isActive) return; // silent: no enumeration
   const token = await issueToken("passwordResetToken", user.id, RESET_TTL_MS);
-  await sendMail({ to: email, subject: "Reset your JusticeLaw password", text: `This link expires in 15 minutes and works once. Reset: ${accountLink("reset-password", token)}` });
+  await sendMail({ to: email, subject: "Reset your JusticeLaw password", text: `This link expires in 15 minutes and works once. Reset: ${accountLink("reset-password", token)}` }, RESET_TTL_MS);
 }
 
 export async function resetPassword(token, newPassword) {
@@ -100,8 +100,14 @@ export async function resetPassword(token, newPassword) {
 export async function changePassword(userId, current, next) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!(await verifyPassword(user.passwordHash, current))) throw new HttpError(400, "Current password is incorrect.");
-  await prisma.user.update({ where: { id: userId }, data: { passwordHash: await hashPassword(next) } });
-  await destroyAllSessions(userId);
+  await prisma.$transaction([
+    prisma.user.update({ where: { id: userId, passwordHash: user.passwordHash }, data: { passwordHash: await hashPassword(next) } }),
+    prisma.passwordResetToken.deleteMany({ where: { userId, usedAt: null } }),
+    prisma.session.deleteMany({ where: { userId } }),
+  ]).catch(error => {
+    if (error.code === "P2025") throw new HttpError(409, "Account changed. Sign in again.");
+    throw error;
+  });
 }
 
 export const updateProfile = async (userId, data) => publicUser(await prisma.user.update({ where: { id: userId }, data }));

@@ -131,7 +131,7 @@ describe("admin safeguards", () => {
 describe("HTTP layer", () => {
   const app = createApp();
   const sid = "s".repeat(64);
-  const asAdmin = () => db.session.findUnique.mockResolvedValue({ id: sha256(sid), expiresAt: new Date(Date.now() + 6e5), lastSeenAt: new Date(), user: { ...verified, id: "admin1", role: "ADMIN" } });
+  const asAdmin = () => db.session.findUnique.mockResolvedValue({ id: sha256(sid), factorVersion: "v1", expiresAt: new Date(Date.now() + 6e5), lastSeenAt: new Date(), user: { ...verified, adminFactor: { version: "v1" }, id: "admin1", role: "ADMIN" } });
 
   it("login rotates the session: an existing cookie's session is destroyed", async () => {
     db.user.findUnique.mockResolvedValue(verified);

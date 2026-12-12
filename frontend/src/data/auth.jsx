@@ -23,8 +23,8 @@ export function AuthProvider({ children }) {
     return () => { current = false; };
   }, []);
   const set = (u) => { setUser(u); if (!apiEnabled) { try { u ? sessionStorage.setItem(KEY, JSON.stringify(u)) : sessionStorage.removeItem(KEY); } catch { /* ignore */ } } };
-  const login = async (email, password) => {
-    if (apiEnabled) { try { const u = await api.login(email, password); set(u); return { ok: true, user: u }; } catch (e) { return { ok: false, error: e.message }; } }
+  const login = async (email, password, code) => {
+    if (apiEnabled) { try { const u = await api.login(email, password, code); set(u); return { ok: true, user: u }; } catch (e) { return { ok: false, error: e.message }; } }
     const u = store.data.users.find((x) => x.email.toLowerCase() === email.trim().toLowerCase());
     if (!u || password !== DEMO_PASSWORD) return { ok: false, error: "Invalid email or password." };
     set(u); return { ok: true, user: u };

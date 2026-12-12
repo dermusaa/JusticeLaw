@@ -7,6 +7,7 @@ export function notFound(_req, res) {
 // eslint-disable-next-line no-unused-vars
 export function errorHandler(err, _req, res, _next) {
   // body-parser errors (malformed JSON, too large) carry a 4xx status; never echo internals.
+  if (err.code === "P2034") return res.status(409).json({ error: "A record changed. Refresh and try again." });
   const status = err.status || err.statusCode || 500;
   if (err.type === "entity.parse.failed") return res.status(400).json({ error: "Malformed JSON body." });
   if (err.type === "entity.too.large") return res.status(413).json({ error: "Request body too large." });

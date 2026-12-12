@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "dependencies": {
+    "pg": "8.23.1",
+    "axe-core": "https://registry.npmjs.org/axe-core/-/axe-core-4.14.1.tgz",
+    "embedded-postgres": "^19.0.0-beta.20",
+    "playwright": "^1.65.2"
+  }
+}

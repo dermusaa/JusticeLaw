@@ -21,7 +21,7 @@ function Shell({ children, sub = "Client Portal", text = "Secure access to your 
 export function Login() {
   const { login } = useAuth(); const nav = useNavigate();
   const [v, setV] = useState({ email: "", password: "" }); const [show, setShow] = useState(false); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false); const [remember, setRemember] = useState(true);
-  const go = (email, password) => { setBusy(true); setErr(""); setTimeout(async () => { const r = await login(email, password); setBusy(false); r.ok ? nav(homeFor(r.user.role)) : setErr(r.error); }, apiEnabled ? 0 : 400); };
+  const go = (email, password) => { setBusy(true); setErr(""); setTimeout(async () => { const r = await login(email, password, v.code); setBusy(false); r.ok ? nav(homeFor(r.user.role)) : setErr(r.error); }, apiEnabled ? 0 : 400); };
   const submit = (e) => { e.preventDefault(); if (!v.email.trim() || !v.password) return setErr("Please enter your email and password."); go(v.email, v.password); };
   return (
     <Shell>
@@ -29,6 +29,13 @@ export function Login() {
         <h1>Client Portal</h1>
         <div className="field"><label className="sr" htmlFor="l-email">Email Address</label><input id="l-email" type="email" placeholder="Email Address" autoComplete="username" value={v.email} onChange={(e) => setV({ ...v, email: e.target.value })} /></div>
         <div className="field pw"><label className="sr" htmlFor="l-pw">Password</label><input id="l-pw" type={show ? "text" : "password"} placeholder="Password" autoComplete="current-password" value={v.password} onChange={(e) => setV({ ...v, password: e.target.value })} /><button type="button" className="eye" aria-label={show ? "Hide password" : "Show password"} aria-pressed={show} onClick={() => setShow(!show)}><Icon name={show ? "eyeoff" : "eye"} size={17} /></button></div>
+        {apiEnabled && <details open={err.includes("authenticator") || undefined}>
+          <summary>Administrator sign-in</summary>
+          <div className="field"><label htmlFor="factor">Authenticator or single-use recovery code</label>
+            <input id="factor" type="password" autoComplete="one-time-code" maxLength={32} value={v.code || ""}
+              onChange={e => setV({ ...v, code: e.target.value.trim() })} />
+          </div>
+        </details>}
         <div className="row-between">{!apiEnabled && <label className="check"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />Remember me</label>}<Link to="/forgot-password" className="gold-link">Forgot password?</Link></div>
         {err && <p className="err" role="alert">{err}</p>}
         <button className="btn btn-gold btn-block" disabled={busy}>{busy ? "Signing in…" : "Login"}</button>

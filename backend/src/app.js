@@ -7,6 +7,7 @@ import { env } from "./config/env.js";
 import { securityHeaders, corsPolicy, apiLimiter } from "./middleware/security.js";
 import { notFound, errorHandler } from "./middleware/errorHandler.js";
 import { attachUser, originCheck, csrfProtect } from "./middleware/auth.js";
+import { siteRoutes } from "./routes/siteRoutes.js";
 import routes from "./routes/index.js";
 
 export function createApp() {
@@ -20,7 +21,9 @@ export function createApp() {
   app.use("/api", (_req, res, next) => {
     res.set("Cache-Control", "no-store");
     next();
-  }, apiLimiter, originCheck, attachUser, csrfProtect, routes, notFound);
+  });
+  app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
+  app.use("/api", apiLimiter, originCheck, attachUser, csrfProtect, routes, notFound);
   if (env.FRONTEND_DIST) {
     const directory = resolve(env.FRONTEND_DIST);
     app.use(helmet({
@@ -35,6 +38,7 @@ export function createApp() {
         },
       },
     }));
+    app.use(siteRoutes(directory));
     app.use(express.static(directory, {
       setHeaders(res, file) {
         const immutable = file.startsWith(resolve(directory, "assets") + sep);

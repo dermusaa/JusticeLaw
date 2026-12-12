@@ -48,11 +48,14 @@ model User {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
+  adminFactor   AdminFactor?
   lawyerProfile LawyerProfile?
   clientCases   Case[]          @relation("ClientCases")
   sessions      Session[]
   notifications Notification[]
   documents     Document[]      @relation("UploadedDocuments")
+  officeThread  OfficeMessage[] @relation("OfficeParticipant")
+  officeSent    OfficeMessage[] @relation("OfficeAuthor")
   messages      Message[]
   caseNotes     CaseNote[]
   caseUpdates   CaseUpdate[]
@@ -65,7 +68,31 @@ model User {
   @@index([role])
 }
 
+model AdminFactor {
+  userId         String @id
+  user           User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  version        String @unique
+  encryptedSeed  String
+  recoveryHashes String[]
+  lastStep       Int @default(-1)
+  enrolledAt     DateTime @default(now())
+}
+
+model MailJob {
+  id          String @id @default(cuid())
+  payload     String?
+  state       String @default("QUEUED")
+  attempts    Int @default(0)
+  dueAt       DateTime @default(now())
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([state, dueAt])
+}
+
 model Session {
+  factorVersion String?
   id        String   @id // SHA-256 hash of the session token, never the raw token
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -205,6 +232,7 @@ model Appointment {
   createdAt      DateTime          @default(now())
 
   @@index([lawyerId, startsAt])
+  @@index([clientId, startsAt])
   @@index([clientId])
   // Phase 4 adds a partial unique index in raw SQL so only non-cancelled
   // appointments block a slot: UNIQUE (lawyerId, startsAt) WHERE status <> 'CANCELLED'.
@@ -216,6 +244,17 @@ model Document {
   case         Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
   uploadedById String
   uploadedBy   User     @relation("UploadedDocuments", fields: [uploadedById], references: [id])
+  scanState    String   @default("QUARANTINED")
+  scanAfter    DateTime @default(now())
+  scannedAt    DateTime?
+  previousId   String?  @unique
+  previous     Document? @relation("FileVersions", fields: [previousId], references: [id], onDelete: Restrict)
+  next         Document? @relation("FileVersions")
+  version      Int @default(1)
+  deletedAt    DateTime?
+  retainUntil  DateTime?
+  held         Boolean @default(false)
+  content      Bytes?
   originalName String
   storageKey   String   @unique // random name on private disk, never user supplied
   mimeType     String
@@ -223,6 +262,8 @@ model Document {
   createdAt    DateTime @default(now())
 
   @@index([caseId])
+  @@index([scanState, scanAfter])
+  @@index([caseId, createdAt])
 }
 
 model Conversation {
@@ -238,6 +279,7 @@ model Conversation {
   messages Message[]
 
   @@unique([clientId, lawyerId, caseId])
+  @@index([lawyerId, createdAt])
 }
 
 model Message {
@@ -253,6 +295,19 @@ model Message {
   @@index([conversationId, createdAt])
 }
 
+model OfficeMessage {
+  id            String   @id @default(cuid())
+  participantId String
+  participant   User     @relation("OfficeParticipant", fields: [participantId], references: [id])
+  senderId      String
+  sender        User     @relation("OfficeAuthor", fields: [senderId], references: [id])
+  body          String
+  createdAt     DateTime @default(now())
+
+  @@index([participantId, createdAt, id])
+  @@index([senderId])
+}
+
 model Notification {
   id        String    @id @default(cuid())
   userId    String
@@ -263,6 +318,7 @@ model Notification {
   createdAt DateTime  @default(now())
 
   @@index([userId, readAt])
+  @@index([userId, createdAt])
 }
 
 model Article {
@@ -311,6 +367,7 @@ model ConsultationRequest {
   createdAt    DateTime      @default(now())
 
   @@index([status, createdAt])
+  @@index([email, createdAt])
 }
 
 model AuditLog {
@@ -324,6 +381,7 @@ model AuditLog {
   ip         String?
   createdAt  DateTime @default(now())
 
+  @@index([action, createdAt])
   @@index([actorId])
   @@index([entityType, entityId])
   @@index([createdAt])

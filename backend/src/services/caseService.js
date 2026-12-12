@@ -25,17 +25,17 @@ export function listCasesFor(user) {
   return prisma.case.findMany({ where, select: summarySelect, orderBy: { updatedAt: "desc" } });
 }
 
-async function loadCase(id) {
-  return prisma.case.findUnique({ where: { id }, include: { lawyer: { include: { user: true } } } });
+function caseScope(user, id) {
+  if (user.role === "ADMIN") return { id };
+  if (user.role === "CLIENT") return { id, clientId: user.id };
+  if (user.role === "LAWYER") return { id, lawyer: { userId: user.id } };
+  throw new HttpError(403, "Access denied.");
 }
 
 export async function getCaseFor(user, id) {
-  const base = await loadCase(id);
-  // 404 (not 403) so users cannot probe which case IDs exist.
-  if (!canAccessCase(user, base)) throw new HttpError(404, "Case not found.");
   const isStaff = user.role !== "CLIENT";
   const full = await prisma.case.findUnique({
-    where: { id },
+    where: caseScope(user, id),
     select: {
       ...summarySelect, summary: true,
       updates: { where: isStaff ? {} : { visibleToClient: true }, orderBy: { createdAt: "desc" }, select: { id: true, message: true, visibleToClient: true, createdAt: true, author: { select: { firstName: true, lastName: true } } } },
@@ -43,30 +43,37 @@ export async function getCaseFor(user, id) {
       ...(isStaff ? { notes: { orderBy: { createdAt: "desc" }, select: { id: true, body: true, createdAt: true, author: { select: { firstName: true, lastName: true } } } } } : {}),
     },
   });
+  if (!full) throw new HttpError(404, "Case not found.");
   return full;
 }
 
-async function requireWritable(user, id) {
-  const base = await loadCase(id);
-  if (!canWriteCase(user, base)) throw new HttpError(404, "Case not found.");
-  return base;
+async function writeCase(user, id, work, notify = false) {
+  if (user.role === "CLIENT") throw new HttpError(403, "Access denied.");
+  return prisma.$transaction(async tx => {
+    const record = await tx.case.findUnique({
+      where: caseScope(user, id), select: { clientId: true },
+    });
+    if (!record) throw new HttpError(404, "Case not found.");
+    const result = await work(tx);
+    if (notify) await tx.notification.create({
+      data: { userId: record.clientId, title: "Case updated", body: "Open My Cases to review changes." },
+    });
+    return result;
+  }, { isolationLevel: "Serializable" });
 }
 
 export async function addUpdate(user, caseId, { message, visibleToClient }, ip) {
-  await requireWritable(user, caseId);
-  const u = await prisma.caseUpdate.create({ data: { caseId, authorId: user.id, message, visibleToClient } });
+  const u = await writeCase(user, caseId, tx => tx.caseUpdate.create({ data: { caseId, authorId: user.id, message, visibleToClient } }), visibleToClient);
   await audit(user.id, "case.update_added", "Case", caseId, { updateId: u.id }, ip);
   return u;
 }
 export async function addNote(user, caseId, body, ip) {
-  await requireWritable(user, caseId);
-  const n = await prisma.caseNote.create({ data: { caseId, authorId: user.id, body } });
+  const n = await writeCase(user, caseId, tx => tx.caseNote.create({ data: { caseId, authorId: user.id, body } }));
   await audit(user.id, "case.note_added", "Case", caseId, { noteId: n.id }, ip);
   return n;
 }
 export async function setStatus(user, caseId, status, ip) {
-  await requireWritable(user, caseId);
-  const c = await prisma.case.update({ where: { id: caseId }, data: { status } });
+  const c = await writeCase(user, caseId, tx => tx.case.update({ where: { id: caseId }, data: { status } }), true);
   await audit(user.id, "case.status_changed", "Case", caseId, { status }, ip);
   return c;
 }

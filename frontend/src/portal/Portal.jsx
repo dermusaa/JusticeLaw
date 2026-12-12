@@ -98,6 +98,6 @@ export function Calendar({ events }) {
     return byDay;
   }, [events, m, y]);
   const cells = [...Array(first).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
-  return (<><PageTitle title="Calendar" sub={now.toLocaleDateString("en-US", { month: "long", year: "numeric" })} /><div className="cal" role="grid">{["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => <div key={d} className="cal-h" role="columnheader">{d}</div>)}{cells.map((d, i) => <div key={i} role="gridcell" className={`cal-c ${d === now.getDate() ? "today" : ""}`}>{d && <><span>{d}</span>{(ev[d] || []).slice(0, 2).map((t, k) => <em key={k}>{t}</em>)}</>}</div>)}</div></>);
+  return (<><PageTitle title="Calendar" sub={now.toLocaleDateString("en-US", { month: "long", year: "numeric" })} /><div className="cal" role="table" aria-label="Calendar"><div role="row">{["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => <div key={d} className="cal-h" role="columnheader">{d}</div>)}</div>{Array.from({ length: Math.ceil(cells.length / 7) }, (_, week) => <div role="row" key={week}>{cells.slice(week * 7, week * 7 + 7).map((d, i) => <div key={i} role="cell" className={`cal-c ${d === now.getDate() ? "today" : ""}`}>{d && <><span>{d}</span>{(ev[d] || []).slice(0, 2).map((t, k) => <em key={k}>{t}</em>)}</>}</div>)}</div>)}</div></>);
 }
 export { Crud };

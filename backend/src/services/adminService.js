@@ -97,15 +97,16 @@ export async function setUserActive(adminId, id, isActive, ip) {
       );
     }
   }
-  const u = await prisma.user
-    .update({
-      where: { id },
-      data: { isActive },
-      select: { id: true, isActive: true },
-    })
-    .catch(() => null);
-  if (!u) throw new HttpError(404, "User not found.");
-  if (!isActive) await prisma.session.deleteMany({ where: { userId: id } });
+  const [u] = await prisma.$transaction([
+    prisma.user.update({ where: { id }, data: { isActive }, select: { id: true, isActive: true } }),
+    ...(!isActive ? [
+      prisma.session.deleteMany({ where: { userId: id } }),
+      prisma.passwordResetToken.deleteMany({ where: { userId: id, usedAt: null } }),
+    ] : []),
+  ], { isolationLevel: "Serializable" }).catch(error => {
+    if (error.code === "P2025") throw new HttpError(404, "User not found.");
+    throw error;
+  });
   await audit(
     adminId,
     isActive ? "user.activated" : "user.deactivated",

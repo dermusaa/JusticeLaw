@@ -1,6 +1,10 @@
 import { useState, useEffect } from "react";
+import OfficeMessages from "../components/OfficeMessages.jsx";
+import { useRecords } from "../data/useRecords.js";
+import SecurityLog, { Pager } from "./SecurityLog.jsx";
+import PrivateFiles from "../components/PrivateFiles.jsx";
 import { api, apiEnabled } from "../api/client.js";
-import { caseStatuses, consultationStatuses } from "../data/liveStore.jsx";
+import { appointmentStatuses, caseStatuses, consultationStatuses } from "../data/liveStore.jsx";
 import { Link } from "react-router-dom";
 import Icon from "../components/Icons.jsx";
 import { Crud, PageTitle, StatusBadge } from "../components/Dash.jsx";
@@ -10,6 +14,7 @@ import { chart } from "../data/seed.js";
 export const adminItems = [
   ["/admin", "Dashboard", "grid", true],
   ["/admin/consultations", "Consultations", "calendar"],
+  ...(apiEnabled ? [["/admin/appointments", "Appointments", "clock"], ["/admin/documents", "Documents", "doc"], ["/admin/inbox", "Inbox", "message"]] : []),
   ["/admin/cases", "Cases", "folder"],
   ["/admin/clients", "Clients", "users"],
   ["/admin/lawyers", "Lawyers", "scales"],
@@ -17,6 +22,77 @@ export const adminItems = [
   ["/admin/pages", "Pages", "book"],
   ["/admin/settings", "Settings", "settings"],
 ];
+
+export function AdminDocuments() {
+  const store = useStore();
+  return <><PageTitle title="Documents" /><PrivateFiles admin cases={store.data.cases} /></>;
+}
+
+function SendNotice({ users }) {
+  const [status, setStatus] = useState("");
+  return <details className="panel">
+    <summary>Send a portal notification</summary>
+    <form className="field" onSubmit={async e => {
+      e.preventDefault();
+      const form = e.currentTarget;
+      setStatus("Sending...");
+      try {
+        await api.adminWrite("notifications", "POST", null, Object.fromEntries(new FormData(form)));
+        form.reset();
+        setStatus("Notification sent.");
+      } catch (failure) { setStatus(failure.message); }
+    }}>
+      <label htmlFor="recipient">Recipient</label>
+      <select id="recipient" name="userId" required defaultValue="">
+        <option value="" disabled>Select a portal account</option>
+        {users.filter(r => r.isActive && r.role !== "ADMIN").map(r =>
+          <option key={r.id} value={r.id}>{r.name} ({r.email})</option>)}
+      </select>
+      <label htmlFor="notice-title">Subject</label><input id="notice-title" name="title" required maxLength={200} />
+      <label htmlFor="notice-body">Message</label><textarea id="notice-body" name="body" required maxLength={2000} />
+      <button disabled={status === "Sending..."} className="btn btn-sm btn-gold">Send notification</button>
+      <span role="status">{status}</span>
+    </form>
+  </details>;
+}
+
+export function AdminInbox() {
+  const store = useStore();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [filter, setFilter] = useState("");
+  const inbox = useRecords("inbox", page, query, filter, {}, store.revision);
+  const rows = inbox.rows;
+  return <>
+    <PageTitle title="Inbox" sub="Recent website enquiries" />
+    <OfficeMessages />
+    <SendNotice users={store.data.users} />
+    <div className="field"><input type="search" aria-label="Search enquiries" placeholder="Search enquiries" value={query} onChange={e => { setPage(1); setQuery(e.target.value); }} /></div>
+    <div className="field"><select aria-label="Filter enquiries" value={filter} onChange={e => { setPage(1); setFilter(e.target.value); }}>
+      <option value="">All statuses</option><option value="NEW">New</option><option value="IN_PROGRESS">In progress</option><option value="RESOLVED">Resolved</option>
+    </select></div>
+    <Pager page={page} setPage={setPage} total={inbox.total} />
+    {inbox.busy ? <p role="status">Loading enquiries...</p> :
+      inbox.error ? <p role="alert">{inbox.error}</p> : !rows.length && <p>No matching enquiries.</p>}
+    {error && <p role="alert">{error}</p>}
+    {rows.map(row => <article className="panel top-gap" style={{ overflowWrap: "anywhere" }} key={row.id}>
+      <h2>{row.subject}</h2>
+      <p>{row.name} &middot; {row.email} &middot; {new Date(row.createdAt).toLocaleString()}</p>
+      <p style={{ whiteSpace: "pre-wrap" }}>{row.message}</p>
+      <div className="field"><select aria-label={"Status for " + row.subject} disabled={busy} value={row.status}
+        onChange={async e => {
+          setBusy(true); setError("");
+          try { await store.update("inbox", row.id, { status: e.target.value }); }
+          catch (failure) { setError(failure.message); }
+          finally { setBusy(false); }
+        }}>
+        <option value="NEW">New</option><option value="IN_PROGRESS">In progress</option><option value="RESOLVED">Resolved</option>
+      </select></div>
+    </article>)}
+  </>;
+}
 
 const ago = (t) => {
   const h = Math.max(1, Math.round((Date.now() - t) / 3600e3));
@@ -278,6 +354,43 @@ export function AdminConsultations() {
   );
 }
 
+export function AdminAppointments() {
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const statuses = optionsFor(appointmentStatuses);
+  return <>
+    <PageTitle title="Appointments" sub={`Times are shown in ${timeZone}.`} />
+    <Crud
+      collection="appointments"
+      noun="appointment"
+      addLabel="Schedule appointment"
+      canDelete={false}
+      searchKeys={["name", "lawyerName", "area"]}
+      filter={{ key: "status", label: "All Status", options: statuses }}
+      columns={[
+        { key: "name", label: "Client" },
+        { key: "lawyerName", label: "Lawyer" },
+        { key: "area", label: "Practice area" },
+        { label: "Starts", render: (row) => new Date(row.startsAt).toLocaleString() },
+        { label: "Status", render: (row) => <StatusBadge status={appointmentStatuses[row.status]} /> },
+      ]}
+      fields={[
+        { key: "clientId", label: "Client", type: "select", required: true,
+          options: (data) => data.clients.map((row) => ({ value: row.id, label: row.name })) },
+        { key: "lawyerId", label: "Lawyer", type: "select", required: true,
+          options: (data) => data.lawyers.map((row) => ({ value: row.id, label: row.name })) },
+        { key: "practiceAreaId", label: "Practice area", type: "select", options: areaOptions },
+        { key: "startsAt", label: "Starts", type: "datetime-local", step: "any", required: true },
+        { key: "endsAt", label: "Ends", type: "datetime-local", step: "any", required: true },
+        { key: "status", label: "Status", type: "select", default: "CONFIRMED", required: true, options: statuses },
+      ]}
+      beforeSave={(value) => ({
+        ...value, practiceAreaId: value.practiceAreaId || null,
+        startsAt: new Date(value.startsAt).toISOString(), endsAt: new Date(value.endsAt).toISOString(),
+      })}
+    />
+  </>;
+}
+
 export function AdminCases() {
   return (
     <Crud
@@ -307,6 +420,7 @@ export function AdminCases() {
         { key: "title", label: "Case Title", required: true },
         {
           key: "clientId",
+          lockOnEdit: apiEnabled,
           label: "Client",
           type: "select",
           required: true,
@@ -710,7 +824,8 @@ export function AdminSettings() {
           beforeSave={apiEnabled ? (v) => ({ isActive: String(v.isActive) === "true" }) : undefined}
         />
       )}
-      {tab === "audit" && (
+      {tab === "audit" && apiEnabled && <SecurityLog />}
+      {tab === "audit" && !apiEnabled && (
         <div className="table-wrap">
           {store.pending?.has("audit") && <p role="status">Loading audit log…</p>}
           {store.errors?.audit && <p role="alert" className="err">{store.errors.audit} <button className="link" onClick={() => store.reload("audit")}>Retry</button></p>}

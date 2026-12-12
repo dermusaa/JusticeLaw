@@ -30,17 +30,17 @@ export class ApiError extends Error {
   }
 }
 
-async function request(path, { method = "GET", body } = {}) {
+async function request(path, { method = "GET", body, file } = {}) {
   let res;
   try {
     res = await fetch(`${BASE}/api${path}`, {
       method,
       credentials: "include",
       headers: {
-        ...(body ? { "Content-Type": "application/json" } : {}),
+        ...(file ? { "Content-Type": "application/pdf" } : body ? { "Content-Type": "application/json" } : {}),
         ...(method !== "GET" && getCsrf() ? { "X-CSRF-Token": getCsrf() } : {}),
       },
-      body: body ? JSON.stringify(body) : undefined,
+      body: body ? JSON.stringify(body) : file,
     });
   } catch {
     throw new ApiError("Cannot reach the server. Please try again.", 0);
@@ -56,6 +56,23 @@ async function request(path, { method = "GET", body } = {}) {
 }
 
 export const api = {
+  changePassword: (body) => request("/auth/change-password", { method: "POST", body }),
+  officeContacts: () => request("/office"),
+  officeHistory: (id, before, q = "") => request("/office/" + encodeURIComponent(id) + "?" + new URLSearchParams({ q, ...(before ? { before } : {}) })),
+  officeSend: (id, body) => request("/office/" + encodeURIComponent(id), { method: "POST", body: { body } }),
+  readNotification: id => request("/portal/notifications/" + encodeURIComponent(id), { method: "PATCH" }),
+  startThread: (id) => request("/portal/cases/" + encodeURIComponent(id) + "/conversation", { method: "POST" }),
+  documents: () => request("/documents"),
+  documentAction: (id, action) => request("/documents/" + encodeURIComponent(id), { method: "PATCH", body: { action } }),
+  records: (key, params) => request("/admin/records/" + key + "?" + new URLSearchParams(params)),
+  history: (id, params) => request("/portal/conversations/" + encodeURIComponent(id) + "/messages?" + new URLSearchParams(params)),
+  upload: (id, file, previous) => request("/documents/" + encodeURIComponent(id) + "?name=" + encodeURIComponent(file.name) + (previous ? "&previous=" + encodeURIComponent(previous) : ""), { method: "POST", file }),
+  download: async (id) => {
+    const response = await fetch(BASE + "/api/documents/" + encodeURIComponent(id), { credentials: "include" });
+    if (!response.ok) throw new Error("Document unavailable. Check your session and try again.");
+    return response.blob();
+  },
+  contact: (body) => request("/contact", { method: "POST", body }),
   register: (body) => request("/auth/register", { method: "POST", body }),
   recover: (email) => request("/auth/forgot-password", { method: "POST", body: { email } }),
   verify: (token) => request("/auth/verify-email", { method: "POST", body: { token } }),
@@ -65,10 +82,10 @@ export const api = {
   adminList: (collection) => request(`/admin/${collection}`),
   adminWrite: (collection, method, id, body) =>
     request(`/admin/${collection}${id ? `/${encodeURIComponent(id)}` : ""}`, { method, body }),
-  async login(email, password) {
+  async login(email, password, code) {
     const r = await request("/auth/login", {
       method: "POST",
-      body: { email, password },
+      body: { email, password, code },
     });
     setCsrf(r.csrfToken);
     return r.user;

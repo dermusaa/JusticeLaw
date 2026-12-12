@@ -408,7 +408,7 @@ textarea {
   text-align: center;
   margin-bottom: 34px;
 }
-.section-head h2 {
+.section-head :is(h1,h2) {
   font-family: var(--serif);
   font-size: clamp(26px, 3vw, 32px);
 }
@@ -460,7 +460,7 @@ textarea {
   border-color: var(--line-gold);
   transform: translateY(-2px);
 }
-.practice h3 {
+.practice :is(h2,h3) {
   font-size: 14.5px;
   font-weight: 600;
   margin-top: 4px;
@@ -482,7 +482,7 @@ textarea {
   overflow: hidden;
   background: #0d141b;
 }
-.lawyer h3 {
+.lawyer :is(h2,h3) {
   font-size: 15px;
   margin-top: 14px;
 }
@@ -534,7 +534,7 @@ textarea {
   position: static;
   display: inline-block;
 }
-.casecard h3 {
+.casecard :is(h2,h3) {
   font-size: 15px;
   margin: 14px 0 6px;
 }
@@ -551,7 +551,7 @@ textarea {
   gap: 6px;
   align-items: center;
 }
-.post h3 {
+.post :is(h2,h3) {
   margin: 12px 0 8px;
   font-size: 17px;
   font-family: var(--serif);
@@ -615,7 +615,7 @@ textarea {
   gap: 24px;
   align-items: start;
 }
-.info h3 {
+.info :is(h2,h3) {
   margin-bottom: 14px;
 }
 
@@ -1413,6 +1413,7 @@ select option {
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 4px;
 }
+.cal [role="row"] { display: contents; }
 .cal-h {
   font-size: 11px;
   color: var(--muted);

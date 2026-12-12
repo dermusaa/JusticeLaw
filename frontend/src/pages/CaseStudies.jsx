@@ -3,18 +3,20 @@ import Icon from "../components/Icons.jsx";
 import { GavelArt, HouseArt, HandshakeArt } from "../components/Art.jsx";
 import { SectionHead } from "../components/Layout.jsx";
 import { useStore } from "../data/store.jsx";
+import { apiEnabled } from "../api/client.js";
 import NotFound from "./NotFound.jsx";
 
 export const CaseArt = ({ art }) => (art === "house" ? <HouseArt /> : art === "handshake" ? <HandshakeArt /> : <GavelArt />);
 
-export function CaseGrid() {
+export function CaseGrid({ heading: Heading = "h3" }) {
   const { data } = useStore();
   return (
     <div className="grid-3">
+      {data.caseStudies.length === 0 && <p className="muted">No published case studies.</p>}
       {data.caseStudies.map((c) => (
         <article key={c.id} className="card casecard">
           <div className="case-img"><CaseArt art={c.art} /><span className="cat">{c.category}</span></div>
-          <h3>{c.title}</h3><p>{c.summary}</p>
+          <Heading>{c.title}</Heading><p>{c.summary}</p>
           <Link to={`/cases/${c.id}`} className="readcase">Read Case <Icon name="arrow" size={14} /></Link>
         </article>
       ))}
@@ -22,7 +24,7 @@ export function CaseGrid() {
   );
 }
 export default function CaseStudies() {
-  return <section className="section page"><div className="container"><SectionHead title="Case Studies" sub="A selection of our successful cases" /><CaseGrid /><p className="muted tiny center">All case studies are fictional and for demonstration only.</p></div></section>;
+  return <section className="section page"><div className="container"><SectionHead heading="h1" title="Case Studies" sub="A selection of our successful cases" /><CaseGrid heading="h2" />{!apiEnabled && <p className="muted tiny center">All case studies are fictional and for demonstration only.</p>}</div></section>;
 }
 export function CaseStudyDetail() {
   const { id } = useParams();

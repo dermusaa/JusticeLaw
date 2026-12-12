@@ -9,10 +9,10 @@ export const SESSION_TTL_MS = 7 * DAY;
 export const IDLE_TIMEOUT_MS = 30 * MIN;
 const TOUCH_EVERY_MS = MIN;
 
-export async function createSession(userId, { ip, userAgent }) {
+export async function createSession(userId, { ip, userAgent, factorVersion }) {
   const token = randomToken();
   await prisma.session.create({
-    data: { id: sha256(token), userId, ip, userAgent: userAgent?.slice(0, 200), expiresAt: new Date(Date.now() + SESSION_TTL_MS), lastSeenAt: new Date() },
+    data: { id: sha256(token), userId, factorVersion, ip, userAgent: userAgent?.slice(0, 200), expiresAt: new Date(Date.now() + SESSION_TTL_MS), lastSeenAt: new Date() },
   });
   return token;
 }
@@ -20,17 +20,18 @@ export async function createSession(userId, { ip, userAgent }) {
 export async function getSessionUser(token) {
   if (!token || typeof token !== "string" || token.length > 128) return null;
   const id = sha256(token);
-  const session = await prisma.session.findUnique({ where: { id }, include: { user: true } });
+  const session = await prisma.session.findUnique({ where: { id }, include: { user: { include: { adminFactor: { select: { version: true } } } } } });
   const t = Date.now();
   const idle = session && t - new Date(session.lastSeenAt).getTime() > IDLE_TIMEOUT_MS;
-  if (!session || session.expiresAt.getTime() < t || idle || !session.user.isActive) {
+  if (!session || session.expiresAt.getTime() < t || idle || !session.user.isActive ||
+      (session.user.role === "ADMIN" && (!session.factorVersion || session.factorVersion !== session.user.adminFactor?.version))) {
     if (session) await prisma.session.delete({ where: { id } }).catch(() => {});
     return null;
   }
   if (t - new Date(session.lastSeenAt).getTime() > TOUCH_EVERY_MS) {
     await prisma.session.update({ where: { id }, data: { lastSeenAt: new Date(t) } }).catch(() => {});
   }
-  const { passwordHash, ...user } = session.user;
+  const { passwordHash, adminFactor, ...user } = session.user;
   return { user, sessionId: id };
 }
 

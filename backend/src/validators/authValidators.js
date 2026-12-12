@@ -7,7 +7,7 @@ const name = z.string().trim().min(1).max(60);
 
 // z.object strips unknown keys, so extra fields (e.g. "role") never reach the database (no mass assignment).
 export const registerSchema = z.object({ email, password, firstName: name, lastName: name });
-export const loginSchema = z.object({ email, password: z.string().min(1).max(128) });
+export const loginSchema = z.object({ email, code: z.string().trim().max(32).optional(), password: z.string().min(1).max(128) });
 export const tokenSchema = z.object({ token: z.string().length(64) });
 export const forgotSchema = z.object({ email });
 export const resetSchema = z.object({ token: z.string().length(64), password });

@@ -7,7 +7,8 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 
 import CountUp from "../components/CountUp.jsx";
 import { HeroArt } from "../components/Art.jsx";
-import { useSettings } from "../data/store.jsx";
+import { apiEnabled } from "../api/client.js";
+import { useSettings, useStore } from "../data/store.jsx";
 import { PracticeGrid } from "./PracticeAreas.jsx";
 import { LawyerGrid } from "./Lawyers.jsx";
 import { CaseGrid } from "./CaseStudies.jsx";
@@ -25,6 +26,13 @@ export const stats = [
 
 export default function Home() {
   const s = useSettings();
+  const { data } = useStore();
+  const figures = apiEnabled ? [
+    [String(data.practiceAreas.length), "Practice Areas"],
+    [String(data.lawyers.length), "Lawyer Profiles"],
+    [String(data.caseStudies.length), "Case Studies"],
+    [String(data.posts.length), "Legal Articles"],
+  ] : stats;
   const heroRef = useRef(null);
   const reducedMotion = useReducedMotion();
 
@@ -122,8 +130,8 @@ export default function Home() {
             </div>
 
             <dl className="stats" aria-describedby="stats-note">
-              {stats.map(([n, l]) => {
-                const match = n.match(/^(\d+)([+%])$/);
+              {figures.map(([n, l]) => {
+                const match = n.match(/^(\d+)([+%]?)$/);
 
                 return (
                   <div key={l}>
@@ -156,7 +164,7 @@ export default function Home() {
             </dl>
 
             <p id="stats-note" className="sr">
-              Statistics are fictional demonstration content.
+              {apiEnabled ? "Published website content." : "Statistics are fictional demonstration content."}
             </p>
           </div>
         </div>

@@ -1,4 +1,7 @@
 import { asyncHandler } from "../utils/asyncHandler.js";
+import { verifyFactor } from "../services/factorService.js";
+import { isLocked, recordFailure, recordSuccess } from "../services/loginThrottle.js";
+import { HttpError } from "../utils/asyncHandler.js";
 import * as auth from "../services/authService.js";
 import { createSession, destroySession, SESSION_TTL_MS } from "../services/sessionService.js";
 import { audit } from "../services/auditService.js";
@@ -13,10 +16,26 @@ export const register = asyncHandler(async (req, res) => {
 });
 
 export const login = asyncHandler(async (req, res) => {
-  const user = await auth.login(req.body.email, req.body.password);
+  const user = await auth.login(req.body.email, req.body.password).catch(async error => {
+    await audit(null, "auth.login_failed", "User", null, null, req.ip);
+    throw error;
+  });
+  let factorVersion;
+  if (user.role === "ADMIN") {
+    const key = "factor:" + user.id;
+    if (isLocked(key)) throw new HttpError(429, "Too many attempts. Try later.");
+    try {
+      factorVersion = await verifyFactor(user.id, req.body.code);
+      recordSuccess(key);
+    } catch (error) {
+      recordFailure(key);
+      await audit(user.id, "factor.failed", "User", user.id, null, req.ip);
+      throw error;
+    }
+  }
   // Session rotation: never reuse a pre-login session id (prevents fixation); drop the old one.
   if (req.cookies?.[COOKIE]) await destroySession(req.cookies[COOKIE]);
-  const token = await createSession(user.id, { ip: req.ip, userAgent: req.get("user-agent") });
+  const token = await createSession(user.id, { factorVersion, ip: req.ip, userAgent: req.get("user-agent") });
   res.cookie(COOKIE, token, cookieOptions(SESSION_TTL_MS));
   await audit(user.id, "auth.login", "User", user.id, null, req.ip);
   res.json(withCsrf(user, sha256(token)));

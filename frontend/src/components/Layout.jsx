@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 
+import { apiEnabled } from "../api/client.js";
 import Icon, { Logo } from "./Icons.jsx";
-import { useSettings } from "../data/store.jsx";
+import { useSettings, useStore } from "../data/store.jsx";
 
 const links = [
   ["/", "Home"],
@@ -132,12 +133,13 @@ export function Footer() {
           </Link>
 
           <p className="muted small">
-            Fictional demonstration law firm. Not legal advice.
+            {apiEnabled ? s.name : "Fictional demonstration law firm. Not legal advice."}
           </p>
         </div>
 
         <div>
           <h2>Explore</h2>
+          <Link to="/search">Search</Link>
 
           {links.slice(1).map(([to, label]) => (
             <Link key={to} to={to}>
@@ -157,15 +159,14 @@ export function Footer() {
         <div>
           <h2>Contact</h2>
 
-          <span className="muted small">{s.email}</span>
+          {s.email ? <a href={`mailto:${s.email}`}>{s.email}</a> : <Link to="/contact">Contact us</Link>}
           <span className="muted small">{s.phone}</span>
           <span className="muted small">{s.address}</span>
         </div>
       </div>
 
       <p className="container footer-note">
-        Demo mode: all people, cases, statistics and portraits are fictional
-        demonstration content. Do not enter real or confidential information.
+        {apiEnabled ? "For evaluation only. Do not submit confidential information." : "Demo mode. All people, cases, statistics and portraits are fictional. Do not enter real or confidential information."}
       </p>
     </footer>
   );
@@ -173,6 +174,7 @@ export function Footer() {
 
 export default function Layout() {
   const { pathname } = useLocation();
+  const { loading, failed, refresh } = useStore();
   const mainRef = useRef(null);
 
   useEffect(() => {
@@ -201,7 +203,8 @@ export default function Layout() {
       <Navbar />
 
       <main id="main" ref={mainRef} tabIndex={-1}>
-        <Outlet />
+        {failed && <p className="panel" role="alert">Some content could not load. <button className="link" onClick={refresh}>Retry</button></p>}
+        {loading ? <p className="loading" role="status">Loading...</p> : <Outlet />}
       </main>
 
       <Footer />
@@ -209,10 +212,10 @@ export default function Layout() {
   );
 }
 
-export function SectionHead({ title, sub }) {
+export function SectionHead({ title, sub, heading: Heading = "h2" }) {
   return (
     <div className="section-head">
-      <h2>{title}</h2>
+      <Heading>{title}</Heading>
       {sub && <p>{sub}</p>}
     </div>
   );

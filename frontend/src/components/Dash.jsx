@@ -4,6 +4,7 @@ import Icon, { Logo } from "./Icons.jsx";
 import { useAuth } from "../data/auth.jsx";
 import { useStore } from "../data/store.jsx";
 import { StatusBadge } from "./Layout.jsx";
+import { useRecords } from "../data/useRecords.js";
 import { apiEnabled } from "../api/client.js";
 export function RequireRole({ role }) {
   const { user, loading } = useAuth();
@@ -195,6 +196,8 @@ export function Crud({
   const [del, setDel] = useState(null);
   const [busy, setBusy] = useState(false);
   const [errs, setErrs] = useState({});
+  const [sort, setSort] = useState({});
+  const remote = useRecords(collection, page, q, f, sort, store.revision);
   const rows = useMemo(
     () =>
       rows0.filter(
@@ -207,12 +210,16 @@ export function Crud({
                 .toLowerCase()
                 .includes(q.toLowerCase()),
             )),
-      ),
-    [rows0, q, f, filter, searchKeys, rowFilter],
+      ).sort((a, b) => sort.key ? sort.direction * String(a[sort.key] ?? "").localeCompare(
+        String(b[sort.key] ?? ""), undefined, { numeric: true, sensitivity: "base" }) : 0),
+    [sort, rows0, q, f, filter, searchKeys, rowFilter],
   );
-  const pages = Math.max(1, Math.ceil(rows.length / PAGE));
+  const pages = Math.max(1, Math.ceil((remote.enabled ? remote.total : rows.length) / PAGE));
   const cur = Math.min(page, pages);
-  const view = rows.slice((cur - 1) * PAGE, cur * PAGE);
+  useEffect(() => {
+    if (remote.enabled && !remote.busy && page > pages) setPage(pages);
+  }, [remote.enabled, remote.busy, page, pages]);
+  const view = remote.enabled ? remote.rows : rows.slice((cur - 1) * PAGE, cur * PAGE);
   const opt = (fl) =>
     typeof fl.options === "function" ? fl.options(store.data) : fl.options;
 
@@ -242,8 +249,8 @@ export function Crud({
       setBusy(false);
     }
   };
-  const loading = store.pending?.has(collection);
-  const loadError = store.errors?.[collection];
+  const loading = remote.enabled ? remote.busy : store.pending?.has(collection);
+  const loadError = remote.enabled ? remote.error : store.errors?.[collection];
   const open = (r) => {
     setErrs({});
     setEdit({
@@ -315,13 +322,16 @@ export function Crud({
       </div>
       <div className="table-wrap">
         {loading && <p className="muted" role="status">Loading {noun}s…</p>}
-        {loadError && <p className="err" role="alert">{loadError} <button className="link" onClick={() => store.reload(collection)}>Retry</button></p>}
+        {loadError && <p className="err" role="alert">{loadError} <button className="link" onClick={remote.enabled ? remote.refresh : () => store.reload(collection)}>Retry</button></p>}
         <table className="table">
           <thead>
             <tr>
               {columns.map((c) => (
-                <th key={c.label} scope="col">
-                  {c.label}
+                <th key={c.label} scope="col" aria-sort={c.key && sort.key === c.key ? (sort.direction === 1 ? "ascending" : "descending") : undefined}>
+                  {c.key ? <button type="button" className="link" onClick={() => {
+                    setSort({ key: c.key, direction: sort.key === c.key ? -sort.direction : 1 });
+                    setPage(1);
+                  }}>{c.label} {sort.key === c.key ? (sort.direction === 1 ? "+" : "-") : ""}</button> : c.label}
                 </th>
               ))}
               <th scope="col" className="sr-th">
@@ -399,7 +409,7 @@ export function Crud({
                   {fl.required && " *"}
                 </label>
                 {fl.type === "select" ? (
-                  <select
+                  <select disabled={fl.lockOnEdit && !!edit.id}
                     id={`m-${fl.key}`}
                     value={edit.values[fl.key] ?? ""}
                     onChange={(e) =>
@@ -438,6 +448,7 @@ export function Crud({
                     id={`m-${fl.key}`}
                     readOnly={fl.readOnly || (fl.lockOnEdit && !!edit.id)}
                     type={fl.type || "text"}
+                    step={fl.step}
                     value={edit.values[fl.key] ?? ""}
                     onChange={(e) =>
                       setEdit({

@@ -1,5 +1,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
+import OfficeMessages from "../components/OfficeMessages.jsx";
+import PrivateFiles from "../components/PrivateFiles.jsx";
 import { api } from "../api/client.js";
 import { useAuth } from "../data/auth.jsx";
 import { caseStatuses, consultationStatuses, fullName } from "../data/liveStore.jsx";
@@ -79,7 +81,54 @@ function CasePanel({ record, staff, refresh }) {
   </article>;
 }
 
-function Messages({ rows, user, refresh }) {
+function Messages({ rows, user, refresh, cases }) {
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  return <>
+    {cases.filter(c => c.lawyer && !rows.some(r => r.case?.id === c.id)).map(c =>
+      <button className="btn btn-sm btn-gold" key={c.id} disabled={busy} onClick={async () => {
+        setBusy(true); setError("");
+        try { await api.startThread(c.id); await refresh(); }
+        catch (e) { setError(e.message); }
+        finally { setBusy(false); }
+      }}>Start conversation for {c.title}</button>)}
+    {error && <p role="alert">{error}</p>}
+    <Thread rows={rows} user={user} refresh={refresh} />
+    <OfficeMessages participant={user.id} />
+  </>;
+}
+
+function History({ id, user, revision }) {
+  const [q, setQ] = useState("");
+  const [rows, setRows] = useState([]);
+  const [older, setOlder] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [before, setBefore] = useState("");
+  useEffect(() => {
+    let current = true;
+    setBusy(true); setError("");
+    const timer = setTimeout(() => api.history(id, { q, ...(before ? { before } : {}) }).then(page => {
+      if (!current) return;
+      setRows(old => before ? [...old, ...page] : page);
+      setOlder(page.length === 50);
+    }).catch(e => { if (current) setError(e.message); }).finally(() => { if (current) setBusy(false); }), q ? 200 : 0);
+    return () => { current = false; clearTimeout(timer); };
+  }, [id, q, before, revision]);
+  return <>
+    <div className="field"><input type="search" aria-label="Search conversation" placeholder="Search conversation" maxLength={200} value={q}
+      onChange={e => { setBefore(""); setQ(e.target.value); }} /></div>
+    {error && <p role="alert">{error}</p>}
+    {older && <button className="link" disabled={busy} onClick={() => setBefore(rows.at(-1).id)}>Earlier messages</button>}
+    <div className="thread panel" aria-live="polite">
+      {[...rows].reverse().map(r => <div key={r.id} className={"bubble" + (r.senderId === user.id ? " me" : "")}>
+        <p style={{ overflowWrap: "anywhere" }}>{r.body}</p><span>{new Date(r.createdAt).toLocaleString()}</span></div>)}
+    </div>
+  </>;
+}
+
+function Thread({ rows, user, refresh }) {
+  const [revision, setRevision] = useState(0);
   const [selected, setSelected] = useState("");
   const [text, setText] = useState("");
   const [error, setError] = useState("");
@@ -88,20 +137,17 @@ function Messages({ rows, user, refresh }) {
   if (!conversation) return <p className="muted">No conversations yet.</p>;
   return <>
     <div className="field"><label htmlFor="thread">Conversation</label>
-      <select id="thread" value={conversation.id} onChange={(e) => setSelected(e.target.value)}>
+      <select id="thread" value={conversation.id} disabled={busy} onChange={(e) => { setSelected(e.target.value); setText(""); }}>
         {rows.map((r) => <option key={r.id} value={r.id}>
           {fullName(user.role === "CLIENT" ? r.lawyer.user : r.client)}{r.case ? ` — ${r.case.title}` : ""}
         </option>)}
       </select>
     </div>
-    <div className="thread panel" aria-live="polite">
-      {[...conversation.messages].reverse().map((r) => <div key={r.id} className={`bubble ${r.senderId === user.id ? "me" : ""}`}>
-        <p>{r.body}</p><span>{new Date(r.createdAt).toLocaleString()}</span></div>)}
-    </div>
+    <History key={conversation.id + revision} id={conversation.id} user={user} revision={revision} />
     <form className="inline-form" onSubmit={async (e) => {
       e.preventDefault();
       setBusy(true); setError("");
-      try { await api.sendMessage(conversation.id, text); setText(""); await refresh(); }
+      try { await api.sendMessage(conversation.id, text); setText(""); setRevision(n => n + 1); await refresh(); }
       catch (failure) { setError(failure.message); }
       finally { setBusy(false); }
     }}>
@@ -111,6 +157,40 @@ function Messages({ rows, user, refresh }) {
     </form>
     {error && <p className="err" role="alert">{error}</p>}
   </>;
+}
+
+function MarkRead({ id, refresh }) {
+  const [error, setError] = useState("");
+  return <>
+    <button className="link" onClick={async () => {
+      try { await api.readNotification(id); await refresh(); }
+      catch (failure) { setError(failure.message); }
+    }}>Mark read</button>
+    {error && <span role="alert">{error}</span>}
+  </>;
+}
+
+function ChangePassword({ setUser }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  return <form className="panel top-gap" onSubmit={async event => {
+    event.preventDefault();
+    const values = Object.fromEntries(new FormData(event.currentTarget));
+    setBusy(true); setError("");
+    try {
+      await api.changePassword(values);
+      setUser(null);
+    } catch (e) { setError(e.message); setBusy(false); }
+  }}>
+    <h2>Change password</h2>
+    <p>Changing your password signs you out of all sessions.</p>
+    <div className="field"><label htmlFor="current">Current password</label>
+      <input id="current" type="password" name="currentPassword" autoComplete="current-password" required maxLength={128} /></div>
+    <div className="field"><label htmlFor="new">New password (12 or more characters)</label>
+      <input id="new" type="password" name="newPassword" autoComplete="new-password" required minLength={12} maxLength={128} /></div>
+    {error && <p role="alert">{error}</p>}
+    <button className="btn btn-sm btn-gold" disabled={busy}>Change password</button>
+  </form>;
 }
 
 function Profile({ user, setUser }) {
@@ -181,17 +261,15 @@ export function LivePortalPage() {
       ]} />;
       break;
     case "documents":
-      content = <Table rows={data.documents} emptyText="No documents." columns={[
-        ["Name", (r) => r.originalName], ["Size", (r) => `${r.sizeBytes.toLocaleString()} bytes`], ["Added", (r) => date(r.createdAt)],
-      ]} />;
+      content = <PrivateFiles cases={data.cases} />;
       break;
-    case "messages": content = <Messages rows={data.conversations} user={user} refresh={refresh} />; break;
+    case "messages": content = <Messages cases={data.cases} rows={data.conversations} user={user} refresh={refresh} />; break;
     case "notifications":
       content = <ul className="notes panel">{data.notifications.map((r) =>
-        <li key={r.id}><Icon name="bell" size={16} /><strong>{r.title}</strong> {r.body} <span className="muted small">{date(r.createdAt)}</span></li>)}
+        <li key={r.id}><Icon name="bell" size={16} /><strong>{r.title}</strong> {r.body} <span className="muted small">{date(r.createdAt)}</span>{!r.readAt && <MarkRead id={r.id} refresh={refresh} />}</li>)}
         {!data.notifications.length && <li className="muted">You're all caught up.</li>}</ul>;
       break;
-    case "profile": content = <Profile user={user} setUser={setUser} />; break;
+    case "profile": content = <><Profile user={user} setUser={setUser} /><ChangePassword setUser={setUser} /></>; break;
     default:
       content = <>
         <div className="stat-cards">{[

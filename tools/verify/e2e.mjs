@@ -1,11 +1,11 @@
 // Behavioural checks against a served build. Usage: node tools/verify/e2e.mjs <baseUrl>
 import { createRequire } from "node:module";
 const NM = process.env.VERIFY_NODE_MODULES || "/opt/npm-tools/node_modules";
-const { chromium } = createRequire(NM + "/")("playwright");
+const playwright = createRequire(NM + "/")("playwright");
 const base = process.argv[2]; const results = []; const jserrors = [];
 const t = async (name, fn) => { try { await fn(); results.push([name, true]); } catch (e) { results.push([name, false, String(e.message).split("\n")[0]]); } };
 const ok = (c, m) => { if (!c) throw new Error(m); };
-const browser = await chromium.launch();
+const browser = await playwright[process.argv[3] || "chromium"].launch();
 const mk = async (vp = { width: 1280, height: 800 }) => { const c = await browser.newContext({ viewport: vp, reducedMotion: "reduce" }); const p = await c.newPage(); await p.route(/fonts\.(googleapis|gstatic)/, (r) => r.abort()); p.on("pageerror", (e) => jserrors.push(e.message)); return p; };
 const login = async (p, role) => { await p.goto(base + "#/login"); await p.reload(); await p.locator("details.demo-box summary").click(); await p.getByRole("button", { name: role, exact: true }).click(); await p.waitForTimeout(800); };
 
@@ -44,10 +44,10 @@ await t("settings edit changes homepage headline", async () => { await a.goto(ba
 await t("admin cannot open client portal (role guard)", async () => { await a.goto(base + "#/client"); await a.reload(); await a.waitForTimeout(300); ok(/login/.test(a.url()), a.url()); });
 
 const c = await mk(); await login(c, "Client");
-await t("client sees only own case (Property Dispute), not others", async () => { await c.goto(base + "#/client/cases"); await c.reload(); const tx = await c.locator(".dash-body").innerText(); ok(/Property Dispute/.test(tx) && !/Divorce|Corporate Contract|Criminal Defense/.test(tx), "scoping"); });
+await t("client sees only own case (Property Dispute), not others", async () => { await c.goto(base + "#/client/cases"); await c.locator(".dash-body").first().waitFor(); await c.reload(); const tx = await c.locator(".dash-body").innerText(); ok(/Property Dispute/.test(tx) && !/Divorce|Corporate Contract|Criminal Defense/.test(tx), "scoping"); });
 await t("client cannot open admin or lawyer dashboards", async () => { for (const r of ["admin", "lawyer"]) { await c.goto(base + "#/" + r); await c.reload(); await c.waitForTimeout(250); ok(/login/.test(c.url()), r); } });
-await t("client can send message to lawyer", async () => { await c.goto(base + "#/client/messages"); await c.reload(); await c.locator("#msg").fill("Hello from test"); await c.getByRole("button", { name: "Send" }).click(); ok(await c.getByText("Hello from test").count() === 1, "msg"); });
-await t("client document upload rejects bad file type", async () => { await c.goto(base + "#/client/documents"); await c.reload(); await c.locator("#doc-name").fill("virus.exe"); await c.getByRole("button", { name: "Add document" }).click(); ok(/Allowed types/.test(await c.locator("body").innerText()), "msg"); });
+await t("client can send message to lawyer", async () => { await c.goto(base + "#/client/messages"); await c.locator("#msg").first().waitFor(); await c.reload(); await c.locator("#msg").fill("Hello from test"); await c.getByRole("button", { name: "Send" }).click(); ok(await c.getByText("Hello from test").count() === 1, "msg"); });
+await t("client document upload rejects bad file type", async () => { await c.goto(base + "#/client/documents"); await c.locator("#doc-name").first().waitFor(); await c.reload(); await c.locator("#doc-name").fill("virus.exe"); await c.getByRole("button", { name: "Add document" }).click(); ok(/Allowed types/.test(await c.locator("body").innerText()), "msg"); });
 await t("logout ends session", async () => { await c.getByRole("button", { name: "Logout" }).first().click(); await c.goto(base + "#/client"); await c.reload(); await c.waitForTimeout(250); ok(/login/.test(c.url()), "still in"); });
 
 const l = await mk(); await login(l, "Lawyer");

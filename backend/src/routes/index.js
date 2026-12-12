@@ -6,6 +6,8 @@ import authRoutes from "./authRoutes.js";
 import caseRoutes from "./caseRoutes.js";
 import adminRoutes from "./adminRoutes.js";
 import { publicSiteContent } from "./managementRoutes.js";
+import officeRoutes from "./officeRoutes.js";
+import documentRoutes from "./documentRoutes.js";
 import portalRoutes from "./portalRoutes.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import { submitContact, submitConsultation } from "../controllers/contactController.js";
@@ -15,7 +17,6 @@ import { prisma } from "../config/prisma.js";
 const contactLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: "draft-7", legacyHeaders: false });
 
 const router = Router();
-router.get("/health", (_req, res) => res.json({ status: "ok" }));
 router.get("/ready", async (_req, res) => {
   try {
     await prisma.siteContent.count();
@@ -34,6 +35,8 @@ router.get("/lawyers", c.lawyers);
 router.get("/lawyers/:slug", c.lawyerBySlug);
 router.use("/auth", authRoutes);
 router.use("/cases", requireAuth, caseRoutes);
+router.use("/office", officeRoutes);
+router.use("/documents", documentRoutes);
 router.use("/portal", portalRoutes);
 router.use("/admin", requireRole("ADMIN"), adminRoutes);
 router.post("/contact", contactLimiter, submitContact);
